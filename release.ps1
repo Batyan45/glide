@@ -31,7 +31,7 @@ try {
     }
 
     $package = @('bin/rfglide.exe', 'LICENSE.txt', 'src/TOUCH-LICENSE.txt',
-        'src/RUSTYFILES-LICENSE.txt', 'README.md', 'docs/TESTING.md')
+        'src/RUSTYFILES-LICENSE.txt', 'README.md', 'docs/TESTING.md', 'catalog/README.md')
     $images = @('gestures.png', 'desktops.png', 'sensitivity.png', 'general.png')
     $package += @($images | ForEach-Object { "docs/images/$_" })
     if (!(Test-Path -LiteralPath 'glass/Cargo.lock' -PathType Leaf)) { throw 'Missing glass/Cargo.lock' }
@@ -53,7 +53,7 @@ try {
         foreach ($file in $package) {
             $item = Get-Item -LiteralPath $file
             if (!$item.Length) { throw "Empty package file: $file" }
-            $name = if ($file.StartsWith('docs/')) { $file } else { $item.Name }
+            $name = if ($file.StartsWith('docs/') -or $file.StartsWith('catalog/')) { $file } else { $item.Name }
             [IO.Compression.ZipFileExtensions]::CreateEntryFromFile($archive, $item.FullName, $name) | Out-Null
         }
     }
