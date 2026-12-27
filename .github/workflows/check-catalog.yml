@@ -15,7 +15,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: Batyan45/rustyfiles
-          ref: 68a1a5d8a9086a459b7e88e63c1ca9d67161b696
+          ref: 3bf2db1254c96632660ddc7ac0f6e0459281e1af
           persist-credentials: false
       - name: Run the RustyFiles add-on catalog tests
         run: cargo test -p rf-app --lib addons_page
