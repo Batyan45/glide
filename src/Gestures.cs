@@ -15,7 +15,7 @@ namespace RustyGestures
     internal sealed class Config
     {
         public bool Enabled = true, OnlyShell = true, PauseForTouch = true, RustySwitcher = true;
-        public bool PanelGlass = false;
+        public bool PanelGlass, ShowTrayIcon;
         public int Swipe = 10, WindowSwipe = 3, DesktopSwipe = 6, Step = 10, PanelDelay = 35, Tap = 250;
         public Dictionary<string,string> Bindings = new Dictionary<string,string>();
 
@@ -52,6 +52,7 @@ namespace RustyGestures
                         case "PauseForTouch": c.PauseForTouch=v.GetBoolean(); break;
                         case "RustySwitcher": c.RustySwitcher=v.GetBoolean(); break;
                         case "PanelGlass": c.PanelGlass=v.GetBoolean(); break;
+                        case "ShowTrayIcon": c.ShowTrayIcon=v.GetBoolean(); break;
                         case "Swipe": c.Swipe=Number(v); break;
                         case "WindowSwipe": c.WindowSwipe=Number(v); break;
                         case "DesktopSwipe": c.DesktopSwipe=Number(v); break;
@@ -95,6 +96,7 @@ namespace RustyGestures
             json.SetNamedValue("PauseForTouch",JsonValue.CreateBooleanValue(PauseForTouch));
             json.SetNamedValue("RustySwitcher",JsonValue.CreateBooleanValue(RustySwitcher));
             json.SetNamedValue("PanelGlass",JsonValue.CreateBooleanValue(PanelGlass));
+            json.SetNamedValue("ShowTrayIcon",JsonValue.CreateBooleanValue(ShowTrayIcon));
             json.SetNamedValue("Swipe",JsonValue.CreateNumberValue(Swipe));
             json.SetNamedValue("WindowSwipe",JsonValue.CreateNumberValue(WindowSwipe));
             json.SetNamedValue("DesktopSwipe",JsonValue.CreateNumberValue(DesktopSwipe));

@@ -54,6 +54,7 @@ namespace RustyGestures
         static void Defaults(Config c)
         {
             Check(c.Enabled && c.OnlyShell && c.PauseForTouch && c.RustySwitcher, "default safeguards");
+            Check(!c.ShowTrayIcon, "tray icon hidden by default");
             int[] dx = { 0, 0, -1, 1, 0 }, dy = { -1, 1, 0, 0, 0 };
             Operation[] expected = {
                 Operation.RestoreOrView, Operation.Desktop, Operation.PrevApp, Operation.NextApp, Operation.Search,
@@ -284,18 +285,22 @@ namespace RustyGestures
                 var c = new Config { Enabled = false, OnlyShell = false, PauseForTouch = false, Swipe = 4, Step = 6, Tap = 100, WindowSwipe=3, DesktopSwipe=3, PanelDelay=0 };
                 c.RustySwitcher=false;
                 c.PanelGlass=true;
+                c.ShowTrayIcon=true;
                 c.Bindings["Right3"] = "Mute";
                 c.Bindings["Down4"] = "None";
                 c.Save(file);
                 Config loaded = Config.Read(file);
                 Check(!loaded.RustySwitcher && loaded.PanelGlass,"save panel preferences");
+                Check(loaded.ShowTrayIcon,"show tray icon after restart");
                 Check(!loaded.Enabled && !loaded.OnlyShell && !loaded.PauseForTouch, "saved flags");
                 Check(loaded.Swipe == 4 && loaded.Step == 6 && loaded.Tap == 100 && loaded.PanelDelay==0 && loaded.WindowSwipe==3 && loaded.DesktopSwipe==3, "lower limits");
                 Check(loaded.Get(Gesture.Right3) == Operation.Mute && loaded.Get(Gesture.Down4) == Operation.None,
                     "remapped and disabled actions");
                 c.Swipe = 30; c.Step = 35; c.Tap = 500; c.WindowSwipe=20; c.DesktopSwipe=30; c.PanelDelay=300;
+                c.ShowTrayIcon=false;
                 c.Save(file);
                 loaded = Config.Read(file);
+                Check(!loaded.ShowTrayIcon,"hide tray icon after restart");
                 Check(loaded.Swipe == 30 && loaded.Step == 35 && loaded.Tap == 500 && loaded.WindowSwipe==20 && loaded.PanelDelay==300 && loaded.DesktopSwipe==30, "overwrite and upper limits");
                 Check(!File.Exists(file + ".tmp"), "temporary file after save");
                 foreach (string value in new[] { "unknown", "999", "1", "Desktop, RestoreOrView", "", null })
@@ -306,6 +311,7 @@ namespace RustyGestures
                 loaded.Bindings.Remove("Left4");
                 Check(loaded.Get(Gesture.Left4) == Operation.None, "missing binding");
                 foreach (string json in new[] {
+                    "{\"ShowTrayIcon\":\"true\"}",
                     "{\"DesktopSwipe\":2}", "{\"DesktopSwipe\":31}", "{\"WindowSwipe\":2}", "{\"WindowSwipe\":21}", "{\"Swipe\":3}", "{\"Swipe\":31}", "{\"Step\":5}", "{\"Step\":36}",
                     "{\"PanelDelay\":-1}", "{\"PanelDelay\":301}", "{\"Tap\":99}", "{\"Tap\":501}", "{\"Bindings\":null}", "{"
                 })

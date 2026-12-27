@@ -16,10 +16,11 @@ The preview fixture sets the shell status and uses a generic device label. It co
 - Verify the settings cursor follows the Windows pointer scheme on a high-DPI screen. Confirm that number fields retain their text cursor.
 - Try a quick three-finger flick and a held swipe. Check that the top and bottom rows stop, horizontal navigation wraps, and Esc cancels.
 - Swipe down and up. Confirm that only windows minimized by Glide return. Try a four-finger horizontal swipe at a desktop boundary and between two desktops.
-- Change RustyFiles language, accent, font, text size and material while the settings window is open and while Glide is in the tray. Check HyperGlass with a compatible GPU and the Acrylic fallback.
+- With a new profile or a profile from an older version, check that the tray icon starts hidden. Hide the window, reopen Glide and check that the same process shows settings. Enable **Show tray icon**, reopen by double-clicking the icon, then restart Glide and check that the choice persists.
+- Change RustyFiles language, accent, font, text size and material while the settings window is open and while it is hidden. Check HyperGlass with a compatible GPU and the Acrylic fallback.
 - Test Install, Open, Update and Remove in RustyFiles. Confirm that sign-in is opt-in and that `--uninstall` removes only the matching Glide entry.
 
-## Measuring the tray process
+## Measuring the background process
 
 In PowerShell 7.4 or later, use the following command in a source checkout.
 

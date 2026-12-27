@@ -77,14 +77,27 @@ namespace RustyGestures
         {
             var style=Look.Read(new string[0]);
             style.material="acrylic";
-            using(var settings=new Settings(new Config(),style,System.Drawing.SystemIcons.Application))
+            var config = new Config();
+            using (var settings = new Settings(config, style, SystemIcons.Application))
             {
                 settings.OpenPanel();
                 settings.SelectPage(0,1);
                 settings.SelectPage(1,1);
                 settings.SelectPage(2,1);
+                var tray = settings.Controls.OfType<Panel>()
+                    .SelectMany(panel => panel.Controls.OfType<CheckBox>())
+                    .Single(box => box.Text == L.T("Показывать значок в трее", "Show tray icon"));
+                int changes = 0;
+                settings.Changed = () => changes++;
+                Check(!tray.Checked && !config.ShowTrayIcon, "tray icon hidden by default");
+                tray.AccessibilityObject.DoDefaultAction();
+                Check(tray.Checked && config.ShowTrayIcon && changes == 1, "enable tray icon");
+                tray.AccessibilityObject.DoDefaultAction();
+                Check(!tray.Checked && !config.ShowTrayIcon && changes == 2, "disable tray icon");
                 settings.HidePanel();
-                Check(!settings.Visible,"settings closed");
+                Check(!settings.Visible, "settings hidden");
+                settings.OpenPanel();
+                Check(settings.Visible && !tray.Checked && !config.ShowTrayIcon, "reopen settings without a tray icon");
             }
             using (var normal = new Form { Text = "Normal" })
             using (var maximized = new Form { Text = "Maximized", WindowState = FormWindowState.Maximized })

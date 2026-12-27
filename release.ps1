@@ -78,17 +78,17 @@ try {
         screenshots = @($images | ForEach-Object { "$download/$_" })
         summary = 'Three- and four-finger gestures for Windows Precision Touchpads.'
         description = 'Show the desktop, restore windows and switch apps when RustyFiles replaces Explorer. Glide processes touchpad input locally and sends no data over the network.'
-        usage = 'Choose Open to configure gestures. Test mode pauses Glide actions. System gestures stay active. Double-click the tray icon to return to settings.'
+        usage = 'Choose Open to configure gestures or return to settings. Test mode pauses Glide actions. System gestures stay active. You can enable the tray icon in General.'
         locales = [ordered]@{
             'ru-RU' = [ordered]@{
                 summary = 'Жесты тремя и четырьмя пальцами на сенсорной панели Windows Precision Touchpad.'
                 description = 'Показывайте рабочий стол, возвращайте окна и переключайте приложения, когда RustyFiles заменяет Проводник. Glide обрабатывает жесты локально и не отправляет данные по сети.'
-                usage = 'Нажмите «Открыть», чтобы настроить жесты. В режиме проверки действуют только системные жесты и другие обработчики. Дважды щёлкните значок в трее, чтобы вернуться к настройкам.'
+                usage = 'Нажмите «Открыть», чтобы настроить жесты или вернуться к настройкам. В режиме проверки действуют только системные жесты и другие обработчики. Значок в трее можно включить в разделе «Общие».'
             }
             tr = [ordered]@{
                 summary = 'Windows Precision Touchpad için üç ve dört parmak hareketleri.'
                 description = 'Dosya Gezgini yerine RustyFiles kullanırken masaüstünü gösterin, pencereleri geri getirin ve uygulamalar arasında geçiş yapın. Glide hareketleri bilgisayarınızda işler ve ağ üzerinden veri göndermez.'
-                usage = 'Hareketleri ayarlamak için Aç düğmesine basın. Test modunda Glide duraklar, Windows hareketleri etkin kalır. Ayarlara dönmek için sistem tepsisindeki simgeye çift tıklayın.'
+                usage = 'Hareketleri ayarlamak veya ayarlara dönmek için Aç düğmesine basın. Test modunda Windows hareketleri etkin kalır. Sistem tepsisi simgesini Genel bölümünde açabilirsiniz.'
             }
         }
     }

@@ -183,7 +183,7 @@ namespace RustyGestures
         }
         void Check(Panel host,int y,string title,bool initial,Action<bool> action)
         {
-            var cb = new CheckBox { Bounds=Rect(18,y,550,46), Checked=initial, Font=Type(14,false),
+            var cb = new CheckBox { Bounds=Rect(18,y,550,40), Checked=initial, Font=Type(14,false),
                 FlatStyle=FlatStyle.Flat, Appearance=Appearance.Button, TextAlign=ContentAlignment.MiddleLeft,
                 Padding=new Padding(0,0,P(60),0), AutoEllipsis=true, Text=title, Cursor=Hand, BackColor=look.Card,
                 ForeColor=look.Text, UseMnemonic=false, AccessibleName=title };
@@ -194,9 +194,9 @@ namespace RustyGestures
                 e.Graphics.SmoothingMode=SmoothingMode.AntiAlias;
                 Color track=cb.Checked?look.Accent:Look.Mix(look.Card,look.Text,0.32f);
                 using(var pen=new Pen(track,P(20)) { StartCap=LineCap.Round, EndCap=LineCap.Round })
-                    e.Graphics.DrawLine(pen,P(516),P(23),P(536),P(23));
+                    e.Graphics.DrawLine(pen,P(516),P(20),P(536),P(20));
                 using(var brush=new SolidBrush(cb.Checked?look.AccentText:look.Text))
-                    e.Graphics.FillEllipse(brush,Rect(cb.Checked?530:510,17,12,12));
+                    e.Graphics.FillEllipse(brush,Rect(cb.Checked?530:510,14,12,12));
             };
             bool busy = false;
             cb.CheckedChanged += delegate {
@@ -283,7 +283,7 @@ namespace RustyGestures
                 }
             }
             Rule(rail,438);
-            Btn(rail,10,451,174,38,L.T("Скрыть в трей","Hide to tray"),HidePanel).BackColor=rail.BackColor;
+            Btn(rail,10,451,174,38,L.T("Скрыть окно","Hide window"),HidePanel).BackColor=rail.BackColor;
             Btn(rail,10,492,174,38,L.T("Выйти","Quit"),()=>Quit()).BackColor=rail.BackColor;
             var header=Box(212,12,586,64);
             header.BackColor=look.Back;
@@ -357,15 +357,16 @@ namespace RustyGestures
         void General()
         {
             var p=Box(212,88,586,326);
-            Check(p,4,L.T("Только когда RustyFiles заменяет Explorer","Only when RustyFiles replaces Explorer"),config.OnlyShell,v=>{config.OnlyShell=v;Changed();});
-            Check(p,50,L.T("Приостанавливать жесты, пока запущен Touch","Pause gestures while Touch is running"),config.PauseForTouch,v=>{config.PauseForTouch=v;Changed();});
+            Check(p,2,L.T("Только когда RustyFiles заменяет Explorer","Only when RustyFiles replaces Explorer"),config.OnlyShell,v=>{config.OnlyShell=v;Changed();});
+            Check(p,42,L.T("Приостанавливать жесты, пока запущен Touch","Pause gestures while Touch is running"),config.PauseForTouch,v=>{config.PauseForTouch=v;Changed();});
             if(!Program.Isolated)
-                Check(p,96,L.T("Запускать при входе в Windows","Start at sign-in"),Startup.Active,v=>Startup.Active=v);
-            else LabelAt(p,18,96,530,46,L.T("Тестовый профиль","Test profile"),14,false,look.Sub);
-            Rule(p,144);
-            Check(p,148,L.T("Переключатель RustyFiles","RustyFiles window switcher"),config.RustySwitcher,v=>{config.RustySwitcher=v;Changed();});
-            Check(p,194,L.T("Прозрачный фон переключателя при свайпе","Transparent switcher background for swipes"),config.PanelGlass,v=>{config.PanelGlass=v;Changed();});
-            Rule(p,246);
+                Check(p,82,L.T("Запускать при входе в Windows","Start at sign-in"),Startup.Active,v=>Startup.Active=v);
+            else LabelAt(p,18,82,530,40,L.T("Тестовый профиль","Test profile"),14,false,look.Sub);
+            Check(p,122,L.T("Показывать значок в трее","Show tray icon"),config.ShowTrayIcon,v=>{config.ShowTrayIcon=v;Changed();});
+            Rule(p,164);
+            Check(p,166,L.T("Переключатель RustyFiles","RustyFiles window switcher"),config.RustySwitcher,v=>{config.RustySwitcher=v;Changed();});
+            Check(p,206,L.T("Прозрачный фон переключателя при свайпе","Transparent switcher background for swipes"),config.PanelGlass,v=>{config.PanelGlass=v;Changed();});
+            Rule(p,248);
             Btn(p,16,264,326,40,L.T("Сенсорная панель Windows","Windows touchpad settings")+"  ↗",delegate {
                 try { using (System.Diagnostics.Process.Start("ms-settings:devices-touchpad")) {} }
                 catch(Exception ex) { Error=ex.Message; UpdateLabels(); }
@@ -425,6 +426,7 @@ namespace RustyGestures
             device.Text=DeviceText;
             latest.Text=Error.Length!=0 ? Error : EventText.Length!=0 ? EventText : Testing ?
                 L.T("Сделайте жест. Glide только покажет результат.","Make a gesture. Glide will only show the result.") :
+                page==2 ? L.T("Чтобы вернуться в настройки, снова откройте Glide.","Open Glide again to return to settings.") :
                 page==0 && side==1 && NativeSwipes ? L.T("Отдачу на границе рабочего стола задаёт Windows.","Windows controls the animation at the edge.") :
                 L.T("Проведите тремя пальцами вниз, затем вверх, чтобы вернуть окна.","Swipe down with three fingers, then up to restore windows.");
             latest.ForeColor=Error.Length!=0? (look.Dark?Color.LightSalmon:Color.DarkRed) : look.Text;

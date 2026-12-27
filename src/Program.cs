@@ -106,7 +106,6 @@ namespace RustyGestures
             tray.MouseDown+=delegate(object sender,MouseEventArgs e) {
                 if(e.Button==MouseButtons.Right && tray.ContextMenuStrip==null) BuildMenu();
             };
-            tray.Visible=true;
             pad=new Touchpad(Frame,s=> { hardware=s; Update(); });
             try { pad.Start(); }
             catch(Exception ex) { failed=true; hardware=ex.Message; }
@@ -195,6 +194,7 @@ namespace RustyGestures
         {
             tray.Text=Testing ? L.T("Glide  ·  тестовый режим","Glide  ·  test mode") :
                 Allowed || (refreshAt==0 && config.Enabled) ? "Glide  ·  RustyFiles" : L.T("Glide  ·  пауза","Glide  ·  paused");
+            tray.Visible=config.ShowTrayIcon;
             if (!Visible) return;
             ui.Status = failed? L.T("Ошибка Raw Input","Raw Input error") :
                 ui.Testing? L.T("Тест  ·  действия Glide отключены","Test mode  ·  Glide actions disabled") :

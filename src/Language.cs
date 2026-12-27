@@ -233,7 +233,9 @@ namespace RustyGestures
             add("RustyFiles window switcher", "RustyFiles pencere değiştirici", "RustyFiles-Fensterauswahl", "Selector de ventanas de RustyFiles", "Sélecteur de fenêtres RustyFiles", "RustyFiles 窗口切换器");
             add("Transparent switcher background for swipes", "Kaydırırken saydam değiştirici arka planı", "Transparenter Hintergrund beim Wischen", "Fondo transparente al deslizar", "Fond transparent du sélecteur lors du balayage", "滑动时使用透明切换器背景");
             add("Reset gestures", "Hareketleri sıfırla", "Gesten zurücksetzen", "Restablecer gestos", "Réinitialiser les gestes", "重置手势");
-            add("Hide to tray", "Tepsiye gizle", "In den Infobereich", "Ocultar en bandeja", "Masquer", "最小化到托盘");
+            add("Show tray icon", "Sistem tepsisinde simge göster", "Symbol im Infobereich anzeigen", "Mostrar icono en la bandeja del sistema", "Afficher l’icône dans la zone de notification", "显示系统托盘图标");
+            add("Hide window", "Pencereyi gizle", "Fenster ausblenden", "Ocultar ventana", "Masquer la fenêtre", "隐藏窗口");
+            add("Open Glide again to return to settings.", "Ayarlara dönmek için Glide’ı tekrar açın.", "Öffnen Sie Glide erneut, um zu den Einstellungen zurückzukehren.", "Vuelve a abrir Glide para acceder a los ajustes.", "Rouvrez Glide pour accéder aux paramètres.", "再次打开 Glide 即可返回设置。");
             add("Gestures on", "Hareketler açık", "Gesten ein", "Gestos activos", "Gestes activés", "手势已开启");
             add("Gestures off", "Hareketler kapalı", "Gesten aus", "Gestos inactivos", "Gestes désactivés", "手势已关闭");
             add("End test", "Testi bitir", "Test beenden", "Finalizar prueba", "Fin du test", "结束测试");
