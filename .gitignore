@@ -1,0 +1,13 @@
+/bin/
+/dist/
+/glass/target/
+/bench/run-*/
+/catalog/*.zip
+/catalog/addons.json
+/.vs/
+*.user
+*.suo
+*.pdb
+*.tmp
+Thumbs.db
+.DS_Store

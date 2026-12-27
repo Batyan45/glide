@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "theme": "dark",
+  "language": "en",
+  "accent": "#C2B986",
+  "font": "Segoe UI Variable Text",
+  "text_percent": 100,
+  "material": "solid",
+  "colors": {
+    "window": "#202020",
+    "content": "#14141473",
+    "card": "#2C2C2C",
+    "text": "#FFFFFFF0",
+    "text_secondary": "#FFFFFFB3",
+    "border": "#FFFFFF14",
+    "accent_text": "#000000E6",
+    "hover": "#FFFFFF0F"
+  }
+}

@@ -1,0 +1,16 @@
+[package]
+name = "rfglide_glass"
+version = "1.6.0"
+edition = "2024"
+rust-version = "1.100"
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+rf-glass = { git = "https://github.com/gelenmedya/rustyfiles", rev = "a6a400dd01d6a84e8ed99ae21bbb7cd1bab77716" }
+
+[profile.release]
+panic = "unwind"
+strip = "symbols"
