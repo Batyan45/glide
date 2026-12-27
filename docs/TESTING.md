@@ -17,6 +17,7 @@ The preview fixture sets the shell status and uses a generic device label. It co
 - Try a quick three-finger flick and a held swipe. Check that the top and bottom rows stop, horizontal navigation wraps, and Esc cancels.
 - Swipe down and up. Confirm that only windows minimized by Glide return. Try a four-finger horizontal swipe at a desktop boundary and between two desktops.
 - With a new profile or a profile from an older version, check that the tray icon starts hidden. Hide the window, reopen Glide and check that the same process shows settings. Enable **Show tray icon**, reopen by double-clicking the icon, then restart Glide and check that the choice persists.
+- On an isolated profile, repeat the reopen check after closing the settings window with the title bar and after sending `WM_CLOSE` directly to the test window. A direct close can dispose the form while Glide keeps running.
 - Change RustyFiles language, accent, font, text size and material while the settings window is open and while it is hidden. Check HyperGlass with a compatible GPU and the Acrylic fallback.
 - Test Install, Open, Update and Remove in RustyFiles. Confirm that sign-in is opt-in and that `--uninstall` removes only the matching Glide entry.
 

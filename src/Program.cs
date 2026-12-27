@@ -123,7 +123,10 @@ namespace RustyGestures
         void OpenPanel(bool testMode=false)
         {
             if (ui==null)
+            {
                 ui=new Settings(config,look,logo) { Testing=startTesting, Changed=Save, Quit=ExitThread, ResetGesture=Reset };
+                ui.Disposed+=delegate { ui=null; };
+            }
             ui.OpenPanel();
             if (testMode) ui.SetTest(true);
             Refresh();
@@ -255,10 +258,7 @@ namespace RustyGestures
             recognition.Expire(now);
             if(Visible) ui.CheckGlass();
             else if(ui!=null && !ui.Visible && !ui.Testing && !startTesting)
-            {
                 ui.Dispose();
-                ui=null;
-            }
             if(now>=fastUntil) pump.Interval=Idle;
             if(now>=refreshAt)
             {
