@@ -122,6 +122,11 @@ namespace RustyGestures
                     Check(first!=null && windows.Any(w=>w.Handle==first.Handle),"fast switch skips shell and tools");
                     var other=AppWindow.Other(first.Handle);
                     Check(other!=null && other.Handle!=first.Handle && windows.Any(w=>w.Handle==other.Handle),"fast switch skips current window");
+                    noMin.TopMost=true;
+                    var order=AppWindow.List(normal.Handle);
+                    Check(order[0].Handle==normal.Handle && order.Last().Handle==noMin.Handle,"preview order preserves origin and defers topmost windows");
+                    Check(AppWindow.List(noMin.Handle)[0].Handle==noMin.Handle,"topmost origin stays first");
+                    noMin.TopMost=false;
                     Check(windows[1].Maximized && Native.IsIconic(minimized.Handle) && !windows[3].CanMinimize, "original states");
                     TestCarousel(windows);
                     var desktop = new Desktop();

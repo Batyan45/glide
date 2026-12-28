@@ -211,6 +211,44 @@ namespace RustyGestures
             Check(PanelGrid.CardCount("test; 11 cards, 8 live pictures\ntest; 7 cards, 3 live pictures")==7,"latest card count");
             Check(PanelGrid.CardCount("cards, ")==0 && PanelGrid.CardCount("x; -1 cards, ")==0,"bad counts");
         }
+
+        static void CardCountFallback()
+        {
+            int calls = 0;
+            Func<int> windowCount = () => { calls++; return 10; };
+            const string valid = "test; 9 cards, 8 live pictures\r\n";
+            var grid = PanelGrid.Resolve(980, 600, 96, false, valid, windowCount);
+            Check(calls == 0 && grid != null && grid.Move(-1, 0) && grid.Index == 8, "prefer matching log");
+
+            foreach (string log in new[] {
+                null, "", "test; ? cards, ", valid + "new format", "test; 9\n cards, 3 live pictures",
+                "test; 13 cards, 0 live pictures"
+            })
+            {
+                calls = 0;
+                grid = PanelGrid.Resolve(1134, 702, 144, false, log, windowCount);
+                Check(calls == 1 && grid != null && grid.Move(-1, 0) && grid.Index == 9, "window count fallback");
+            }
+            Check(PanelGrid.Resolve(980, 600, 96, false, null, () => 8) == null, "unknown grid stays unavailable");
+        }
+
+        static void CommitSelection()
+        {
+            var items=new List<AppWindow>();
+            for(int i=1;i<=10;i++) items.Add(new AppWindow { Handle=new IntPtr(i) });
+            var grid=PanelGrid.Fit(980,600,96,items.Count,true);
+            var origin=items[0].Handle;
+            Check(RfSwitcher.Candidate(grid,items,origin)==items[1],"retry starts on the previous app");
+            grid.Move(-1,0);
+            Check(RfSwitcher.Candidate(grid,items,origin)==null,"selecting the current app is intentional");
+            grid.Move(0,1);
+            grid.Move(0,1);
+            grid.Move(1,0);
+            Check(RfSwitcher.Candidate(grid,items,origin)==items[9],"retry follows the last row");
+            items.RemoveAt(1);
+            Check(RfSwitcher.Candidate(grid,items,origin)==null,"never guess a mismatched card");
+        }
+
         static void FlickTiming()
         {
             foreach(var sign in new[]{-1,1}) {
@@ -237,6 +275,8 @@ namespace RustyGestures
         {
             FlickTiming();
             Boundaries();
+            CardCountFallback();
+            CommitSelection();
             SlowPanel(1); SlowPanel(-1);
             ContactFlicker();
             Horizontal(1);

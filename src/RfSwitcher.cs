@@ -14,15 +14,21 @@ namespace RustyGestures
         static extern bool PostMessageW(IntPtr hwnd,uint message,IntPtr vk,IntPtr flags);
         [DllImport("user32.dll")]
         static extern uint MapVirtualKeyW(uint code,uint kind);
+        [StructLayout(LayoutKind.Sequential)]
+        struct LastInput { public uint Size, Time; }
+        [DllImport("user32.dll")] static extern bool GetLastInputInfo(ref LastInput input);
         readonly Timer timer = new Timer { Interval=16 };
         readonly Stopwatch age = new Stopwatch();
         readonly Action<string> report;
         readonly Config config;
         Process child;
         PanelGrid grid;
+        AppWindow retry;
+        LastInput input = new LastInput { Size=8 };
+        long sentAt;
         IntPtr previous, target;
         long focusedAt;
-        bool choosing, closing;
+        bool choosing, closing, untracked;
         Keys pending;
         string desk;
 
@@ -75,6 +81,7 @@ namespace RustyGestures
 
         public void Begin(int direction)
         {
+            retry=null;
             if(Running)
             {
                 if (closing || pending!=Keys.None || (target!=IntPtr.Zero && !Active()))
@@ -89,7 +96,7 @@ namespace RustyGestures
             previous=Native.GetForegroundWindow();
             desk=Native.CurrentDesktop();
             child=PanelStart.Launch(exe,config.PanelGlass);
-            // Both directions start on RustyFiles' MRU card. Never wrap to the last app on open.
+            // Both directions start on rustyfiles' MRU card. Never wrap to the last app on open.
             choosing=direction!=0;
             age.Restart();
             timer.Start();
@@ -99,7 +106,13 @@ namespace RustyGestures
         {
             if(!Ready || !Active() || desk!=Native.CurrentDesktop()) return;
             if(grid==null) grid=PanelGrid.Read(target,previous);
-            if(grid==null ? dx==0 : !grid.Move(dx,dy)) return;
+            if(grid==null)
+            {
+                if(dx==0) return;
+                // An untracked arrow makes the initial card unsafe to retry.
+                untracked=true;
+            }
+            else if(!grid.Move(dx,dy)) return;
             if(!Post(dx!=0 ? (dx<0 ? Keys.Left : Keys.Right) : (dy<0 ? Keys.Up : Keys.Down)))
             {
                 Drop();
@@ -110,6 +123,7 @@ namespace RustyGestures
 
         public void Finish(bool cancel)
         {
+            if(cancel) retry=null;
             if(child==null || closing || (pending!=Keys.None && !cancel)) return;
             if(!cancel && !choosing) return; // Swipe up alone leaves the panel open.
             bool ready=Ready;
@@ -118,10 +132,43 @@ namespace RustyGestures
             else timer.Start();
         }
 
+        AppWindow Selected()
+        {
+            if(grid==null) grid=PanelGrid.Read(target,previous);
+            if(grid==null) return null;
+            return Candidate(grid,AppWindow.List(previous),Native.GetAncestor(previous,3));
+        }
+
+        internal static AppWindow Candidate(PanelGrid selection,System.Collections.Generic.List<AppWindow> items,IntPtr origin)
+        {
+            if(items.Count!=selection.Count) return null;
+            var choice=items[selection.Index];
+            return choice.Handle==origin?null:choice;
+        }
+
+        void CheckCommit()
+        {
+            // In 1.3.5 activation runs asynchronously. Even a successful switch can log a flash.
+            long elapsed=age.ElapsedMilliseconds-sentAt;
+            IntPtr front=Native.GetForegroundWindow();
+            if(retry==null || elapsed>350 || (front!=IntPtr.Zero && front!=target && front!=previous))
+            {
+                Drop();
+                return;
+            }
+            if(front!=previous || elapsed<35 || Running) return;
+            var choice=retry;
+            Drop();
+            uint atRelease=input.Time;
+            if(GetLastInputInfo(ref input) && input.Time==atRelease &&
+                desk==Native.CurrentDesktop() && Native.GetForegroundWindow()==previous) choice.Focus();
+        }
+
         void Poll()
         {
             try
             {
+                if(closing) { CheckCommit(); return; }
                 if(!Running) { Drop(); return; }
                 if(target==IntPtr.Zero)
                 {
@@ -129,7 +176,7 @@ namespace RustyGestures
                     if(age.ElapsedMilliseconds>3500)
                     {
                         Drop();
-                        report(L.T("Нет фокуса панели RustyFiles. Выберите окно вручную.","RustyFiles panel not focused. Select manually."));
+                        report(L.T("Нет фокуса панели rustyfiles. Выберите окно вручную.","rustyfiles panel not focused. Select manually."));
                         return;
                     }
                     if(!Matches(f,child.Id))
@@ -148,7 +195,13 @@ namespace RustyGestures
                 timer.Stop();
                 if(pending==Keys.None) return;
                 if(desk!=Native.CurrentDesktop()) { Drop(); return; }
+                if(pending==Keys.Enter && !untracked && GetLastInputInfo(ref input)) retry=Selected();
                 closing=Post(pending);
+                if(closing && retry!=null)
+                {
+                    sentAt=age.ElapsedMilliseconds;
+                    timer.Start();
+                }
                 pending=Keys.None;
                 if(!closing) report(L.T("Переключатель недоступен.","Switcher unavailable."));
             }
@@ -159,11 +212,12 @@ namespace RustyGestures
         {
             timer.Stop();
             grid=null;
+            retry=null;
             pending=Keys.None;
             if(child!=null) child.Dispose();
             child=null;
             target=IntPtr.Zero;
-            choosing=closing=false;
+            choosing=closing=untracked=false;
         }
 
         public void Dispose()

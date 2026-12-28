@@ -60,6 +60,27 @@ namespace RustyGestures
             }
             Console.WriteLine("PASS 7 languages, fallback, all pages, CLI and look.json");
         }
+        static void StoreManifest()
+        {
+            string root=Path.Combine(Path.GetTempPath(),"Glide-store-"+Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(root);
+            string file=Path.Combine(root,"installed.json");
+            try
+            {
+                if(StoreUpdate.Installed(root)!=null) throw new Exception("Missing store manifest");
+                foreach(string invalid in new[] { "{", "{}", "{\"version\":\"1.6.3\",\"exe\":\"other.exe\"}",
+                    "{\"version\":\"../1.6.3\",\"exe\":\"rfglide.exe\"}", "{\"version\":\"1.6\",\"exe\":\"rfglide.exe\"}" })
+                {
+                    File.WriteAllText(file,invalid);
+                    if(StoreUpdate.Installed(root)!=null) throw new Exception("Invalid store manifest");
+                }
+                File.WriteAllText(file,"{\"version\":\"1.6.10\",\"exe\":\"rfglide.exe\"}");
+                if(StoreUpdate.Installed(root)!=new Version(1,6,10)) throw new Exception("Store version");
+                Console.WriteLine("PASS store version and executable validation");
+            }
+            finally { File.Delete(file); Directory.Delete(root); }
+        }
+
         [STAThread]
         static void Main(string[] args)
         {
@@ -70,6 +91,7 @@ namespace RustyGestures
             HidTests.Run();
             GestureTests.Run();
             GridTests.Run();
+            StoreManifest();
             Console.WriteLine("PASS GestureTests + HidTests + GridTests");
             LanguagesAndLook();
             string description="";
@@ -84,7 +106,7 @@ namespace RustyGestures
             using (var window=new Settings(new Config(),look,Icon.ExtractAssociatedIcon(Application.ExecutablePath)))
             {
                 window.DeviceText=preview ? "Precision Touchpad" : L.Device(description);
-                window.Status=preview || Native.IsRfShell()?L.T("Оболочка RustyFiles  ·  активно","RustyFiles shell  ·  active"):"RustyFiles";
+                window.Status=preview || Native.IsRfShell()?L.T("Оболочка rustyfiles  ·  активно","rustyfiles shell  ·  active"):"rustyfiles";
                 window.UpdateLabels();
                 window.SetTest(true);
                 if(!window.Testing) throw new Exception("Toggle");

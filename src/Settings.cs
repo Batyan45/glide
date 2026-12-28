@@ -119,7 +119,7 @@ namespace RustyGestures
         public Settings(Config config, Look look, Icon icon)
         {
             this.config = config;
-            Text = "Glide  ·  RustyFiles";
+            Text = "Glide  ·  rustyfiles";
             Icon = icon;
             AutoScaleMode = AutoScaleMode.None;
             FormBorderStyle = FormBorderStyle.FixedSingle;
@@ -265,7 +265,7 @@ namespace RustyGestures
             logo.Disposed+=delegate { logo.Image.Dispose(); };
             rail.Controls.Add(logo);
             LabelAt(rail,59,12,115,30,"Glide",21,true,look.Text);
-            LabelAt(rail,60,40,126,18,"RustyFiles   ·   "+typeof(Settings).Assembly.GetName().Version.ToString(3),12,false,look.Sub);
+            LabelAt(rail,60,40,126,18,"rustyfiles   ·   "+typeof(Settings).Assembly.GetName().Version.ToString(3),12,false,look.Sub);
             string[] names={ L.T("Жесты","Gestures"),L.T("Чувствительность","Sensitivity"),L.T("Общие","General") };
             for(int i=0;i<3;i++)
             {
@@ -357,14 +357,14 @@ namespace RustyGestures
         void General()
         {
             var p=Box(212,88,586,326);
-            Check(p,2,L.T("Только когда RustyFiles заменяет Explorer","Only when RustyFiles replaces Explorer"),config.OnlyShell,v=>{config.OnlyShell=v;Changed();});
+            Check(p,2,L.T("Только когда rustyfiles заменяет Explorer","Only when rustyfiles replaces Explorer"),config.OnlyShell,v=>{config.OnlyShell=v;Changed();});
             Check(p,42,L.T("Приостанавливать жесты, пока запущен Touch","Pause gestures while Touch is running"),config.PauseForTouch,v=>{config.PauseForTouch=v;Changed();});
             if(!Program.Isolated)
                 Check(p,82,L.T("Запускать при входе в Windows","Start at sign-in"),Startup.Active,v=>Startup.Active=v);
             else LabelAt(p,18,82,530,40,L.T("Тестовый профиль","Test profile"),14,false,look.Sub);
             Check(p,122,L.T("Показывать значок в трее","Show tray icon"),config.ShowTrayIcon,v=>{config.ShowTrayIcon=v;Changed();});
             Rule(p,164);
-            Check(p,166,L.T("Переключатель RustyFiles","RustyFiles window switcher"),config.RustySwitcher,v=>{config.RustySwitcher=v;Changed();});
+            Check(p,166,L.T("Переключатель rustyfiles","rustyfiles window switcher"),config.RustySwitcher,v=>{config.RustySwitcher=v;Changed();});
             Check(p,206,L.T("Прозрачный фон переключателя при свайпе","Transparent switcher background for swipes"),config.PanelGlass,v=>{config.PanelGlass=v;Changed();});
             Rule(p,248);
             Btn(p,16,264,326,40,L.T("Сенсорная панель Windows","Windows touchpad settings")+"  ↗",delegate {

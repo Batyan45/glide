@@ -6,7 +6,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-$zipPath = [IO.Path]::Combine($PSScriptRoot, 'rfglide-1.6.1-x64.zip')
+$zipPath = [IO.Path]::Combine($PSScriptRoot, 'rfglide-1.6.2-x64.zip')
 $manifest = [IO.Path]::Combine($PSScriptRoot, 'addons.json')
 if ($PSScriptRoot.StartsWith('\\') -or
     [IO.DriveInfo]::new([IO.Path]::GetPathRoot($zipPath)).DriveType -eq [IO.DriveType]::Network) {
@@ -44,12 +44,12 @@ finally {
 $texts = [ordered]@{
     ru = [ordered]@{
         summary = 'Жесты тремя и четырьмя пальцами на сенсорной панели Windows Precision Touchpad.'
-        description = 'Glide показывает рабочий стол, возвращает свёрнутые окна и переключает приложения, когда RustyFiles работает вместо Проводника. Обработка жестов выполняется локально.'
+        description = 'Glide показывает рабочий стол, возвращает свёрнутые окна и переключает приложения, когда rustyfiles работает вместо Проводника. Обработка жестов выполняется локально.'
         usage = 'Нажмите «Открыть» и смахните тремя пальцами вниз, затем вверх. В тестовом режиме Glide покажет распознанные жесты. Системные жесты Windows продолжат работать.'
     }
     en = [ordered]@{
         summary = 'Three- and four-finger gestures for Windows Precision Touchpads.'
-        description = 'Glide shows the desktop, restores minimized windows and switches apps when RustyFiles replaces Explorer. Gesture processing stays on your PC.'
+        description = 'Glide shows the desktop, restores minimized windows and switches apps when rustyfiles replaces Explorer. Gesture processing stays on your PC.'
         usage = 'Choose Open, then swipe down and up with three fingers. In test mode, Glide shows each recognized gesture without triggering Glide actions. Native Windows gestures stay active.'
     }
 }
@@ -57,7 +57,7 @@ $card = $texts[$Language]
 $entry = [ordered]@{
     id = 'rfglide'
     name = 'Glide'
-    version = '1.6.1'
+    version = '1.6.2'
     license = 'MIT'
     by = 'community'
     author = 'Local build'
@@ -70,7 +70,7 @@ $entry = [ordered]@{
     locales = [ordered]@{ 'ru-RU' = $texts.ru }
     files = [ordered]@{
         x64 = [ordered]@{
-            # RustyFiles opens local paths as files. A file:// URL would not work.
+            # rustyfiles opens local paths as files. A file:// URL would not work.
             url = $zipPath
             sha256 = $checksum
             size = $size

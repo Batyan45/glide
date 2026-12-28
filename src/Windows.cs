@@ -16,6 +16,10 @@ namespace RustyGestures
         [DllImport("user32.dll")] internal static extern IntPtr GetForegroundWindow();
         [DllImport("user32.dll")] internal static extern IntPtr GetShellWindow();
         [DllImport("user32.dll")] internal static extern bool SetForegroundWindow(IntPtr hwnd);
+        [DllImport("user32.dll")] internal static extern bool BringWindowToTop(IntPtr hwnd);
+        [DllImport("user32.dll")] internal static extern bool IsHungAppWindow(IntPtr hwnd);
+        [DllImport("user32.dll")] internal static extern bool AttachThreadInput(uint thread, uint other, bool attach);
+        [DllImport("kernel32.dll")] internal static extern uint GetCurrentThreadId();
         [DllImport("user32.dll")] internal static extern void SwitchToThisWindow(IntPtr hwnd, bool altTab);
         [DllImport("user32.dll")] internal static extern bool IsWindowVisible(IntPtr hwnd);
         [DllImport("user32.dll")] internal static extern bool IsIconic(IntPtr hwnd);
@@ -194,7 +198,7 @@ namespace RustyGestures
             return other;
         }
 
-        public static List<AppWindow> List()
+        public static List<AppWindow> List(IntPtr? previewOrigin=null)
         {
             var list = new List<AppWindow>();
             Native.EnumWindows(delegate(IntPtr h, IntPtr arg) {
@@ -202,7 +206,9 @@ namespace RustyGestures
                 if (w != null) list.Add(w);
                 return true;
             }, IntPtr.Zero);
-            IntPtr front = Native.GetAncestor(Native.GetForegroundWindow(), 3);
+            // A fresh rustyfiles preview puts unvisited topmost windows last.
+            if(previewOrigin.HasValue) list=list.OrderBy(w=>(Native.GetWindowLongW(w.Handle,-20)&8)!=0).ToList();
+            IntPtr front = Native.GetAncestor(previewOrigin ?? Native.GetForegroundWindow(), 3);
             int i = list.FindIndex(w => w.Handle == front);
             if (i > 0) { AppWindow w = list[i]; list.RemoveAt(i); list.Insert(0,w); }
             return list;
@@ -216,7 +222,23 @@ namespace RustyGestures
             if (Native.IsIconic(Handle)) Native.ShowWindowAsync(Handle,9);
             IntPtr target = Native.GetLastActivePopup(Handle);
             if (target == IntPtr.Zero || !Visible(target)) target = Handle;
-            if (!Native.SetForegroundWindow(target)) Native.SwitchToThisWindow(target, true);
+            IntPtr previous = Native.GetForegroundWindow();
+            if (Native.SetForegroundWindow(target) || Native.GetForegroundWindow()!=previous) return;
+            // Match the quiet activation path in rustyfiles without sending a global Alt key.
+            int pid;
+            uint front=Native.GetWindowThreadProcessId(previous,out pid), mine=Native.GetCurrentThreadId();
+            if (front!=0 && front!=mine && !Native.IsHungAppWindow(target) &&
+                !Native.IsHungAppWindow(previous) && Native.AttachThreadInput(mine,front,true))
+            {
+                try
+                {
+                    if (Native.GetForegroundWindow()!=previous) return;
+                    Native.BringWindowToTop(target);
+                    if (Native.SetForegroundWindow(target)) return;
+                }
+                finally { Native.AttachThreadInput(mine,front,false); }
+            }
+            if (Native.GetForegroundWindow()==previous) Native.SwitchToThisWindow(target, true);
         }
     }
 

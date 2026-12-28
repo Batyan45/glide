@@ -5,12 +5,11 @@ using System.Text;
 
 namespace RustyGestures
 {
-    // RustyFiles 1.3.4 switcher/layout.rs and select.rs (MIT).
+    // rustyfiles 1.3.4 switcher/layout.rs and select.rs (MIT).
     // Ask Windows for the actual panel dimensions. Its last row may be short.
     internal sealed class PanelGrid
     {
-        readonly int count;
-        internal readonly int Columns, Rows;
+        internal readonly int Columns, Rows, Count;
         internal int Index { get; private set; }
         [DllImport("user32.dll")] static extern uint GetDpiForWindow(IntPtr hwnd);
         [DllImport("user32.dll")] static extern bool GetClientRect(IntPtr hwnd,out Native.Bounds bounds);
@@ -19,7 +18,7 @@ namespace RustyGestures
         {
             Columns=columns;
             Rows=rows;
-            count=cards;
+            Count=cards;
             Index=frontListed && cards>1 ? 1 : 0;
         }
 
@@ -46,14 +45,18 @@ namespace RustyGestures
 
         internal static int CardCount(string line)
         {
-            int end=line.LastIndexOf(" cards, ",StringComparison.Ordinal);
-            if(end<1) return 0;
-            int start=line.LastIndexOf("; ",end,StringComparison.Ordinal);
+            if (string.IsNullOrEmpty(line)) return 0;
+            // A changed log format must not reuse a count from an earlier preview.
+            line = line.TrimEnd('\r', '\n');
+            int end = line.LastIndexOf(" cards, ", StringComparison.Ordinal);
+            if (end < 1) return 0;
+            int start = line.LastIndexOf("; ", end, StringComparison.Ordinal);
+            if (start < 0 || start + 2 >= end || line.IndexOf('\n', start) >= 0) return 0;
             int n;
-            return start>=0 && start+2<end && int.TryParse(line.Substring(start+2,end-start-2),out n) && n>0 ? n : 0;
+            return int.TryParse(line.Substring(start + 2, end - start - 2), out n) && n > 0 ? n : 0;
         }
 
-        static int Listed()
+        static string LogTail()
         {
             try
             {
@@ -61,11 +64,17 @@ namespace RustyGestures
                     FileAccess.Read,FileShare.ReadWrite|FileShare.Delete))
                 {
                     file.Position=Math.Max(0,file.Length-1024);
-                    using(var reader=new StreamReader(file,Encoding.UTF8)) return CardCount(reader.ReadToEnd());
+                    using(var reader=new StreamReader(file,Encoding.UTF8)) return reader.ReadToEnd();
                 }
             }
-            catch(IOException) { return 0; }
-            catch(UnauthorizedAccessException) { return 0; }
+            catch(IOException) { return null; }
+            catch(UnauthorizedAccessException) { return null; }
+        }
+
+        internal static PanelGrid Resolve(int width, int height, uint dpi, bool front, string log, Func<int> windowCount)
+        {
+            return Fit(width, height, dpi, CardCount(log), front) ??
+                   Fit(width, height, dpi, windowCount(), front);
         }
 
         internal static PanelGrid Read(IntPtr hwnd,IntPtr previous)
@@ -74,19 +83,18 @@ namespace RustyGestures
             if(!GetClientRect(hwnd,out b)) return null;
             uint dpi=GetDpiForWindow(hwnd);
             bool front=AppWindow.Read(Native.GetAncestor(previous,3))!=null;
-            return Fit(b.Right,b.Bottom,dpi,Listed(),front) ??
-                   Fit(b.Right,b.Bottom,dpi,AppWindow.List().Count,front);
+            return Resolve(b.Right, b.Bottom, dpi, front, LogTail(), () => AppWindow.List().Count);
         }
 
         // Left/right follow the native sequence. At a vertical edge do not post
-        // an arrow at all: RustyFiles would otherwise wrap to the opposite row.
+        // an arrow because rustyfiles would wrap to the opposite row.
         internal bool Move(int dx,int dy)
         {
-            if(dx!=0) Index=(Index+Math.Sign(dx)+count)%count;
+            if(dx!=0) Index=(Index+Math.Sign(dx)+Count)%Count;
             else {
                 int row=Index/Columns+Math.Sign(dy);
                 if(dy==0 || row<0 || row>=Rows) return false;
-                Index=Math.Min(count-1,row*Columns+Index%Columns);
+                Index=Math.Min(Count-1,row*Columns+Index%Columns);
             }
             return true;
         }

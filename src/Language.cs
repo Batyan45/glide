@@ -59,11 +59,11 @@ namespace RustyGestures
                 case Operation.RestoreOrView: return T("Вернуть окна или обзор", "Restore or overview");
                 case Operation.NextApp: return T("Следующее окно", "Next window");
                 case Operation.PrevApp: return T("Предыдущее окно", "Previous window");
-                case Operation.Search: return T("Поиск RustyFiles", "RustyFiles search");
+                case Operation.Search: return T("Поиск rustyfiles", "rustyfiles search");
                 case Operation.NextDesk: return T("Стол справа", "Desktop on right");
                 case Operation.PrevDesk: return T("Стол слева", "Desktop on left");
                 case Operation.Notifications: return T("Уведомления Windows", "Windows notifications");
-                case Operation.Overview: return T("Обзор окон RustyFiles", "RustyFiles overview");
+                case Operation.Overview: return T("Обзор окон rustyfiles", "rustyfiles overview");
                 case Operation.Minimize: return T("Свернуть текущее окно", "Minimize active window");
                 case Operation.Restore: return T("Вернуть свёрнутые", "Restore minimized");
                 case Operation.PlayPause: return T("Пуск / пауза", "Play / pause");
@@ -74,7 +74,7 @@ namespace RustyGestures
                 case Operation.Forward: return T("Вперёд", "Forward");
                 case Operation.NextTab: return T("Следующая вкладка", "Next tab");
                 case Operation.PrevTab: return T("Предыдущая вкладка", "Previous tab");
-                case Operation.Files: return T("Открыть RustyFiles", "Open RustyFiles");
+                case Operation.Files: return T("Открыть rustyfiles", "Open rustyfiles");
                 case Operation.Windows: return T("Системный жест Windows", "Windows default");
                 default: return T("Без действия", "No action");
             }
@@ -141,11 +141,11 @@ namespace RustyGestures
             add("Restore or overview", "Geri yükle veya genel bakış", "Wiederherstellen / Übersicht", "Restaurar o ver ventanas", "Restaurer ou voir les fenêtres", "还原窗口或查看概览");
             add("Next window", "Sonraki pencere", "Nächstes Fenster", "Ventana siguiente", "Fenêtre suivante", "下一个窗口");
             add("Previous window", "Önceki pencere", "Vorheriges Fenster", "Ventana anterior", "Fenêtre précédente", "上一个窗口");
-            add("RustyFiles search", "RustyFiles araması", "RustyFiles-Suche", "Buscar en RustyFiles", "Recherche RustyFiles", "RustyFiles 搜索");
+            add("rustyfiles search", "rustyfiles araması", "rustyfiles-Suche", "Buscar en rustyfiles", "Recherche rustyfiles", "rustyfiles 搜索");
             add("Desktop on right", "Sağdaki masaüstü", "Rechter Desktop", "Escritorio a la derecha", "Bureau de droite", "右侧桌面");
             add("Desktop on left", "Soldaki masaüstü", "Linker Desktop", "Escritorio a la izquierda", "Bureau de gauche", "左侧桌面");
             add("Windows notifications", "Windows bildirimleri", "Windows-Meldungen", "Notificaciones de Windows", "Notifications Windows", "Windows 通知");
-            add("RustyFiles overview", "RustyFiles genel bakışı", "RustyFiles-Übersicht", "Vista general de RustyFiles", "Aperçu RustyFiles", "RustyFiles 窗口概览");
+            add("rustyfiles overview", "rustyfiles genel bakışı", "rustyfiles-Übersicht", "Vista general de rustyfiles", "Aperçu rustyfiles", "rustyfiles 窗口概览");
             add("Minimize active window", "Etkin pencereyi küçült", "Aktives Fenster minimieren", "Minimizar ventana activa", "Réduire la fenêtre active", "最小化当前窗口");
             add("Restore minimized", "Küçültülenleri geri yükle", "Fenster wiederherstellen", "Restaurar minimizadas", "Restaurer les fenêtres", "还原最小化的窗口");
             add("Play / pause", "Oynat / duraklat", "Wiedergabe / Pause", "Reproducir / pausar", "Lecture / pause", "播放 / 暂停");
@@ -156,7 +156,7 @@ namespace RustyGestures
             add("Forward", "İleri", "Vorwärts", "Adelante", "Suivant", "前进");
             add("Next tab", "Sonraki sekme", "Nächster Tab", "Pestaña siguiente", "Onglet suivant", "下一个标签页");
             add("Previous tab", "Önceki sekme", "Vorheriger Tab", "Pestaña anterior", "Onglet précédent", "上一个标签页");
-            add("Open RustyFiles", "RustyFiles’ı aç", "RustyFiles öffnen", "Abrir RustyFiles", "Ouvrir RustyFiles", "打开 RustyFiles");
+            add("Open rustyfiles", "rustyfiles’ı aç", "rustyfiles öffnen", "Abrir rustyfiles", "Ouvrir rustyfiles", "打开 rustyfiles");
             add("Up", "Yukarı", "Oben", "Arriba", "Haut", "上滑");
             add("Down", "Aşağı", "Unten", "Abajo", "Bas", "下滑");
             add("Left", "Sola", "Links", "Izquierda", "Gauche", "左滑");
@@ -175,8 +175,8 @@ namespace RustyGestures
             add("Test mode  ·  Glide actions disabled", "Test modu  ·  Glide işlemleri kapalı", "Testmodus  ·  Glide-Aktionen aus", "Prueba  ·  acciones de Glide desactivadas", "Test  ·  actions de Glide désactivées", "测试模式  ·  Glide 操作已禁用");
             add("Recognition paused", "Hareket algılama duraklatıldı", "Gestenerkennung pausiert", "Reconocimiento en pausa", "Détection suspendue", "手势识别已暂停");
             add("Paused  ·  quit Touch to resume", "Duraklatıldı  ·  devam etmek için Touch’ı kapatın", "Pausiert  ·  Zum Fortfahren Touch beenden", "En pausa  ·  cierra Touch para continuar", "En pause  ·  quittez Touch pour reprendre", "已暂停  ·  退出 Touch 后继续");
-            add("Waiting for the RustyFiles shell", "RustyFiles kabuğu bekleniyor", "Warte auf RustyFiles-Shell", "Esperando al shell de RustyFiles", "En attente du shell RustyFiles", "正在等待 RustyFiles 外壳");
-            add("RustyFiles shell  ·  active", "RustyFiles kabuğu  ·  etkin", "RustyFiles-Shell  ·  aktiv", "Shell de RustyFiles  ·  activo", "Shell RustyFiles  ·  actif", "RustyFiles 外壳  ·  已启用");
+            add("Waiting for the rustyfiles shell", "rustyfiles kabuğu bekleniyor", "Warte auf rustyfiles-Shell", "Esperando al shell de rustyfiles", "En attente du shell rustyfiles", "正在等待 rustyfiles 外壳");
+            add("rustyfiles shell  ·  active", "rustyfiles kabuğu  ·  etkin", "rustyfiles-Shell  ·  aktiv", "Shell de rustyfiles  ·  activo", "Shell rustyfiles  ·  actif", "rustyfiles 外壳  ·  已启用");
             add("Active in all shells", "Tüm kabuklarda etkin", "In allen Shells aktiv", "Activo en todos los shells", "Actif dans tous les shells", "已在所有外壳中启用");
             add("    /    Fingers down   ", "    /    Parmak sayısı   ", "    /    Finger auf dem Pad   ", "    /    Dedos en el panel   ", "    /    Doigts posés   ", "    /    触碰手指数    ");
             add("Invalid settings.json. Gestures paused.", "settings.json geçersiz. Hareketler duraklatıldı.", "settings.json ungültig. Gesten pausiert.", "settings.json no es válido. Gestos en pausa.", "settings.json non valide. Gestes suspendus.", "settings.json 无效。手势已暂停。");
@@ -188,7 +188,7 @@ namespace RustyGestures
             add("rustyfiles.exe not found", "rustyfiles.exe bulunamadı", "rustyfiles.exe nicht gefunden", "No se encontró rustyfiles.exe", "rustyfiles.exe introuvable", "未找到 rustyfiles.exe");
             add("Wait for the switcher to close.", "Pencere değiştirici kapanana kadar bekleyin.", "Warten, bis die Fensterauswahl geschlossen ist.", "Espera a que se cierre el selector.", "Attendez la fermeture du sélecteur.", "请等待窗口切换器关闭。");
             add("Switcher unavailable.", "Pencere değiştirici kullanılamıyor.", "Fensterauswahl nicht verfügbar.", "Selector no disponible.", "Sélecteur indisponible.", "窗口切换器不可用。");
-            add("RustyFiles panel not focused. Select manually.", "RustyFiles paneli odakta değil. Pencereyi kendiniz seçin.", "RustyFiles hat keinen Fokus. Fenster manuell wählen.", "El panel de RustyFiles perdió el foco. Elige la ventana manualmente.", "Le panneau RustyFiles n’a pas le focus. Choisissez la fenêtre.", "RustyFiles 面板未获得焦点。请手动选择窗口。");
+            add("rustyfiles panel not focused. Select manually.", "rustyfiles paneli odakta değil. Pencereyi kendiniz seçin.", "rustyfiles hat keinen Fokus. Fenster manuell wählen.", "El panel de rustyfiles perdió el foco. Elige la ventana manualmente.", "Le panneau rustyfiles n’a pas le focus. Choisissez la fenêtre.", "rustyfiles 面板未获得焦点。请手动选择窗口。");
 
             add("Waiting for Precision Touchpad", "Precision Touchpad bekleniyor", "Warte auf Precision Touchpad", "Esperando al panel táctil de precisión", "En attente du pavé tactile de précision", "正在等待精确式触摸板");
             add("Touchpad disconnected", "Dokunmatik yüzey bağlantısı kesildi", "Touchpad getrennt", "Panel táctil desconectado", "Pavé tactile déconnecté", "触摸板已断开");
@@ -226,11 +226,11 @@ namespace RustyGestures
             add("Lower to recognize shorter swipes.", "Daha kısa kaydırmalar için değeri azaltın.", "Für kürzere Wischgesten den Wert senken.", "Reduce el valor para detectar gestos más cortos.", "Diminuez la valeur pour détecter les balayages plus courts.", "调低数值以识别更短的滑动。");
             add("Tap duration", "Dokunma süresi", "Tippdauer", "Duración del toque", "Durée d’appui", "轻点时长");
             add("Maximum time until lift.", "Parmakları kaldırmak için en uzun süre.", "Maximale Zeit bis zum Abheben.", "Tiempo máximo para levantar los dedos.", "Durée maximale avant de lever les doigts.", "抬起手指前的最长时间。");
-            add("Only when RustyFiles replaces Explorer", "Yalnızca RustyFiles, Explorer’ın yerini aldığında", "Nur wenn RustyFiles den Explorer ersetzt", "Solo cuando RustyFiles sustituye al Explorador", "Uniquement si RustyFiles remplace l’Explorateur", "仅在 RustyFiles 替代资源管理器时启用");
+            add("Only when rustyfiles replaces Explorer", "Yalnızca rustyfiles, Explorer’ın yerini aldığında", "Nur wenn rustyfiles den Explorer ersetzt", "Solo cuando rustyfiles sustituye al Explorador", "Uniquement si rustyfiles remplace l’Explorateur", "仅在 rustyfiles 替代资源管理器时启用");
             add("Pause gestures while Touch is running", "Touch çalışırken hareketleri duraklat", "Gesten pausieren, solange Touch läuft", "Pausar los gestos mientras se ejecuta Touch", "Suspendre les gestes quand Touch est actif", "Touch 运行时暂停手势");
             add("Start at sign-in", "Oturum açınca başlat", "Bei Anmeldung starten", "Iniciar al iniciar sesión", "Lancer à la connexion", "登录时启动");
             add("Test profile", "Test profili", "Testprofil", "Perfil de prueba", "Profil de test", "测试配置");
-            add("RustyFiles window switcher", "RustyFiles pencere değiştirici", "RustyFiles-Fensterauswahl", "Selector de ventanas de RustyFiles", "Sélecteur de fenêtres RustyFiles", "RustyFiles 窗口切换器");
+            add("rustyfiles window switcher", "rustyfiles pencere değiştirici", "rustyfiles-Fensterauswahl", "Selector de ventanas de rustyfiles", "Sélecteur de fenêtres rustyfiles", "rustyfiles 窗口切换器");
             add("Transparent switcher background for swipes", "Kaydırırken saydam değiştirici arka planı", "Transparenter Hintergrund beim Wischen", "Fondo transparente al deslizar", "Fond transparent du sélecteur lors du balayage", "滑动时使用透明切换器背景");
             add("Reset gestures", "Hareketleri sıfırla", "Gesten zurücksetzen", "Restablecer gestos", "Réinitialiser les gestes", "重置手势");
             add("Show tray icon", "Sistem tepsisinde simge göster", "Symbol im Infobereich anzeigen", "Mostrar icono en la bandeja del sistema", "Afficher l’icône dans la zone de notification", "显示系统托盘图标");

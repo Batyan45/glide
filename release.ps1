@@ -77,18 +77,18 @@ try {
         icon = "$download/Glide.ico"
         screenshots = @($images | ForEach-Object { "$download/$_" })
         summary = 'Three- and four-finger gestures for Windows Precision Touchpads.'
-        description = 'Show the desktop, restore windows and switch apps when RustyFiles replaces Explorer. Glide processes touchpad input locally and sends no data over the network.'
-        usage = 'Choose Open to configure gestures or return to settings. Test mode pauses Glide actions. System gestures stay active. You can enable the tray icon in General.'
+        description = 'Show the desktop, restore windows and switch apps when rustyfiles replaces Explorer. Glide processes touchpad input locally and sends no data over the network.'
+        usage = 'Choose Open to configure gestures. Updating from 1.6.1? Choose Update, then Open once. Glide switches versions automatically after future store updates. Test mode pauses Glide actions. Windows gestures stay active.'
         locales = [ordered]@{
             'ru-RU' = [ordered]@{
                 summary = 'Жесты тремя и четырьмя пальцами на сенсорной панели Windows Precision Touchpad.'
-                description = 'Показывайте рабочий стол, возвращайте окна и переключайте приложения, когда RustyFiles заменяет Проводник. Glide обрабатывает жесты локально и не отправляет данные по сети.'
-                usage = 'Нажмите «Открыть», чтобы настроить жесты или вернуться к настройкам. В режиме проверки действуют только системные жесты и другие обработчики. Значок в трее можно включить в разделе «Общие».'
+                description = 'Показывайте рабочий стол, возвращайте окна и переключайте приложения, когда rustyfiles заменяет Проводник. Glide обрабатывает жесты локально и не отправляет данные по сети.'
+                usage = 'Для настройки жестов нажмите «Открыть». При переходе с 1.6.1 нажмите «Обновить», затем один раз «Открыть». При следующих обновлениях запущенный Glide переключится сам. В режиме проверки системные жесты остаются активными.'
             }
             tr = [ordered]@{
                 summary = 'Windows Precision Touchpad için üç ve dört parmak hareketleri.'
-                description = 'Dosya Gezgini yerine RustyFiles kullanırken masaüstünü gösterin, pencereleri geri getirin ve uygulamalar arasında geçiş yapın. Glide hareketleri bilgisayarınızda işler ve ağ üzerinden veri göndermez.'
-                usage = 'Hareketleri ayarlamak veya ayarlara dönmek için Aç düğmesine basın. Test modunda Windows hareketleri etkin kalır. Sistem tepsisi simgesini Genel bölümünde açabilirsiniz.'
+                description = 'Dosya Gezgini yerine rustyfiles kullanırken masaüstünü gösterin, pencereleri geri getirin ve uygulamalar arasında geçiş yapın. Glide hareketleri bilgisayarınızda işler ve ağ üzerinden veri göndermez.'
+                usage = 'Hareketleri ayarlamak için Aç düğmesine basın. 1.6.1 sürümünden geçerken Güncelle ve ardından bir kez Aç düğmesine basın. Sonraki güncellemelerde çalışan Glide yeni sürüme kendiliğinden geçer. Test modunda Windows hareketleri etkin kalır.'
             }
         }
     }

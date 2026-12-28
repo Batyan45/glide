@@ -1,4 +1,4 @@
-//! C ABI for the RustyFiles add-on glass engine. Keep this module loaded for
+//! C ABI for the rustyfiles add-on glass engine. Keep this module loaded for
 //! the lifetime of the process. rf-glass owns a persistent rendering thread.
 //! Attach the top-level HWND, put controls in child HWNDs and detach before
 //! destroying the handle. An opaque, full-size child covers the entire glass.

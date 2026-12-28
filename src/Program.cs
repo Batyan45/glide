@@ -8,10 +8,10 @@ using System.Threading;
 using System.Windows.Forms;
 using Timer=System.Windows.Forms.Timer;
 
-[assembly: AssemblyTitle("Glide for RustyFiles")]
-[assembly: AssemblyDescription("Precision Touchpad gestures for the RustyFiles desktop")]
-[assembly: AssemblyVersion("1.6.1.0")]
-[assembly: AssemblyFileVersion("1.6.1.0")]
+[assembly: AssemblyTitle("Glide for rustyfiles")]
+[assembly: AssemblyDescription("Precision Touchpad gestures for the rustyfiles desktop")]
+[assembly: AssemblyVersion("1.6.2.0")]
+[assembly: AssemblyFileVersion("1.6.2.0")]
 
 namespace RustyGestures
 {
@@ -34,6 +34,7 @@ namespace RustyGestures
                 using (var hash=System.Security.Cryptography.SHA256.Create())
                     instance+=BitConverter.ToString(hash.ComputeHash(System.Text.Encoding.UTF8.GetBytes(Path.GetFullPath(Profile).ToUpperInvariant())))+".";
             }
+            if (Array.IndexOf(args,"--uninstall")<0) StoreUpdate.TakeOver(instance);
             using(var one=new Mutex(false,instance+"one",out first))
             using(var show=new EventWaitHandle(false,EventResetMode.AutoReset,instance+"open"))
             using(var test=new EventWaitHandle(false,EventResetMode.AutoReset,instance+"test"))
@@ -69,6 +70,7 @@ namespace RustyGestures
         Settings ui;
         readonly bool startTesting;
         readonly Touchpad pad;
+        readonly StoreUpdate updates=new StoreUpdate();
         readonly Actions actions;
         readonly Recognizer recognition;
         readonly Stopwatch clock=Stopwatch.StartNew();
@@ -101,7 +103,7 @@ namespace RustyGestures
             recognition.Finish=Finish;
             recognition.Cancelled=Disarm;
             recognition.Superseded=actions.Cancel;
-            tray=new NotifyIcon { Icon=logo, Text="Glide  ·  RustyFiles" };
+            tray=new NotifyIcon { Icon=logo, Text="Glide  ·  rustyfiles" };
             tray.DoubleClick+=delegate { OpenPanel(); };
             tray.MouseDown+=delegate(object sender,MouseEventArgs e) {
                 if(e.Button==MouseButtons.Right && tray.ContextMenuStrip==null) BuildMenu();
@@ -196,15 +198,15 @@ namespace RustyGestures
         void Update()
         {
             tray.Text=Testing ? L.T("Glide  ·  тестовый режим","Glide  ·  test mode") :
-                Allowed || (refreshAt==0 && config.Enabled) ? "Glide  ·  RustyFiles" : L.T("Glide  ·  пауза","Glide  ·  paused");
+                Allowed || (refreshAt==0 && config.Enabled) ? "Glide  ·  rustyfiles" : L.T("Glide  ·  пауза","Glide  ·  paused");
             tray.Visible=config.ShowTrayIcon;
             if (!Visible) return;
             ui.Status = failed? L.T("Ошибка Raw Input","Raw Input error") :
                 ui.Testing? L.T("Тест  ·  действия Glide отключены","Test mode  ·  Glide actions disabled") :
                 !config.Enabled? L.T("Распознавание приостановлено","Recognition paused") :
                 config.PauseForTouch && touch? L.T("Пауза  ·  закройте Touch для продолжения","Paused  ·  quit Touch to resume") :
-                config.OnlyShell && !rf? L.T("Ожидание оболочки RustyFiles","Waiting for the RustyFiles shell") :
-                rf? L.T("Оболочка RustyFiles  ·  активно","RustyFiles shell  ·  active"):L.T("Активно во всех оболочках","Active in all shells");
+                config.OnlyShell && !rf? L.T("Ожидание оболочки rustyfiles","Waiting for the rustyfiles shell") :
+                rf? L.T("Оболочка rustyfiles  ·  активно","rustyfiles shell  ·  active"):L.T("Активно во всех оболочках","Active in all shells");
             var info=L.Device(hardware);
             ui.DeviceText=info + (ui.Testing ? L.T("    /    Пальцев на панели   ","    /    Fingers down   ")+Math.Max(0,actions.Contacts) : "");
             ui.UpdateLabels();
@@ -262,6 +264,7 @@ namespace RustyGestures
             if(now>=fastUntil) pump.Interval=Idle;
             if(now>=refreshAt)
             {
+                if(now>=fastUntil && actions.Contacts==0) updates.Check(Visible);
                 if(Visible || look.Changed) Refresh();
                 else refreshAt=now+2000;
             }
@@ -271,7 +274,7 @@ namespace RustyGestures
         {
             if(disposing)
             {
-                pump.Dispose(); pad.Dispose(); actions.Dispose();
+                pump.Dispose(); updates.Dispose(); pad.Dispose(); actions.Dispose();
                 tray.Visible=false;
                 if(tray.ContextMenuStrip!=null) tray.ContextMenuStrip.Dispose();
                 tray.Dispose();
