@@ -26,15 +26,34 @@ input is synthesized by these traces.
 
 ## Store handoff
 
-The opt-in Rust test runs the real 1.6.2 watcher in an isolated store. A small managed
-1.6.3 control proves the watcher is active. The native candidate must leave 1.6.2 running
-while another version is selected. Once selected, it still needs an explicit open because
-1.6.2 checks .NET assembly metadata. The test launches a copy of the Rust test executable
-as `2.0.0/rfglide.exe` and checks a graceful exit and unchanged settings.
+Glide 1.6.2 checks .NET assembly metadata before it starts an update. A native Rust
+executable fails this check. After installing 2.0, click **Open** in the rustyfiles
+catalog once. The store changes `installed.json` without starting the new executable.
 
-To check the legacy watcher alone against an actual native build, use
-`./tests/UpgradeFrom162.ps1 -NativeExe <path>`. This mode never opens the candidate itself.
+The opt-in test above runs a real 1.6.2 copy with gestures disabled in a temporary
+profile. A managed 1.6.3 control first proves the watcher is active. The test then
+opens a copy of the Rust test binary as `2.0.0/rfglide.exe`. It calls the same
+handoff code as the application, deriving the profile identity and locating the
+process itself. It checks stale and malformed store data, a graceful exit with
+unchanged settings, a clean start, duplicate starts and a separate manual copy.
 
-The harness supplies the old PID and the isolated profile hash. A shipping app must locate
-the matching process in the same session, derive its own profile identity and wait for exit
-before enabling touchpad input. Startup migration and package installation are outside this test.
+To check the old watcher against a trusted native executable without opening it, run
+`./tests/UpgradeFrom162.ps1 -NativeExe <path>`. This mode sends the isolated exit
+event itself. It does not test the native application's startup code.
+
+### Release checks
+
+The handoff is active only for a 2.x build named `rfglide.exe`. The 0.4 prototype
+does not take over. Repeat the following checks with the packaged app before release.
+
+- Open the selected build while 1.6.2 is running. Only enable input after the old
+  process exits. A second 1.6.2 launch must yield to the running native build.
+- With a disposable process that ignores the exit event, the new app must stop
+  after five seconds. Change the selected version during the wait in a separate
+  run and confirm the stale build exits.
+- In a disposable Windows account, check that only an exact 1.6.2 store startup
+  command follows the update. Missing and unrelated entries must remain untouched.
+  A profile with `RUSTYFILES_CONFIG_DIR` skips the user's Run key entirely.
+
+The handoff preserves the old settings file. Importing its gesture assignments
+and verifying the final package are separate integration checks.

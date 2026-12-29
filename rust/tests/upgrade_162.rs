@@ -1,68 +1,35 @@
-//! End-to-end probe for opening a native update from the store while Glide 1.6.2 is running.
+//! Exercise the shipping handoff inside a disposable store.
 #![cfg(windows)]
 
+#[path = "../src/glide_162.rs"]
+mod glide_162;
+
 use std::env;
-use std::fs;
-use std::os::windows::ffi::OsStringExt;
-use std::os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use windows::core::{HSTRING, PWSTR};
-use windows::Win32::Foundation::{HANDLE, WAIT_OBJECT_0, WAIT_TIMEOUT};
-use windows::Win32::System::Threading::{
-    OpenEventW, OpenProcess, QueryFullProcessImageNameW, SetEvent, WaitForSingleObject,
-    EVENT_MODIFY_STATE, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_SYNCHRONIZE,
-};
+#[test]
+fn only_the_native_glide_build_can_take_over() {
+    let exe = Path::new("rfglide.exe");
+    assert!(glide_162::is_glide("2.0.0", exe));
+    assert!(!glide_162::is_glide("0.4.0", exe));
+    assert!(!glide_162::is_glide("2.0.0", Path::new("rustytouchpad.exe")));
+}
 
-// The test host supplies the PID and isolated event suffix. Never address the live profile.
 fn open_from_store(exe: &Path) {
     let profile = PathBuf::from(env::var_os("RUSTYFILES_CONFIG_DIR").unwrap());
     assert!(profile.starts_with(env::temp_dir()));
-    assert!(profile
-        .file_name()
-        .unwrap()
-        .to_string_lossy()
-        .starts_with("Glide-upgrade-"));
-    let store = profile.join("addons/rfglide");
-    let manifest: serde_json::Value =
-        serde_json::from_slice(&fs::read(store.join("installed.json")).unwrap()).unwrap();
-    if manifest["version"] != "2.0.0" || manifest["exe"] != "rfglide.exe" {
-        return;
-    }
-    assert_eq!(exe, store.join("2.0.0/rfglide.exe"));
-
-    let pid = env::var("GLIDE_TEST_OLD_PID").unwrap().parse().unwrap();
-    let suffix = env::var("GLIDE_TEST_PROFILE_HASH").unwrap();
-    assert_eq!(suffix.len(), 95);
-    assert!(suffix
-        .split('-')
-        .all(|s| s.len() == 2 && s.bytes().all(|b| b.is_ascii_hexdigit())));
-    let name = HSTRING::from(format!(
-        r"Local\RfGlide.65ab38b4-afa3-4150-86ae-d4543f3487cd.{suffix}.exit"
-    ));
-
-    // Keep the same process handle for the path check and the wait. PID reuse must not redirect the wait.
-    unsafe {
-        let old = OpenProcess(
-            PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_SYNCHRONIZE,
-            false,
-            pid,
-        )
-        .unwrap();
-        let old = OwnedHandle::from_raw_handle(old.0);
-        let handle = HANDLE(old.as_raw_handle());
-        let mut path = [0u16; 32768];
-        let mut len = path.len() as u32;
-        QueryFullProcessImageNameW(handle, PROCESS_NAME_WIN32, PWSTR(path.as_mut_ptr()), &mut len)
-            .unwrap();
-        let image = PathBuf::from(std::ffi::OsString::from_wide(&path[..len as usize]));
-        assert_eq!(image, store.join("1.6.2/rfglide.exe"));
-        assert_eq!(WaitForSingleObject(handle, 0), WAIT_TIMEOUT);
-        let exit = OpenEventW(EVENT_MODIFY_STATE, false, &name).unwrap();
-        let exit = OwnedHandle::from_raw_handle(exit.0);
-        SetEvent(HANDLE(exit.as_raw_handle())).unwrap();
-        assert_eq!(WaitForSingleObject(handle, 5000), WAIT_OBJECT_0);
+    assert!(profile.file_name().unwrap().to_string_lossy().starts_with("Glide-upgrade-"));
+    assert_eq!(exe, profile.join("addons/rfglide/2.0.0/rfglide.exe"));
+    let result = glide_162::acquire("2.0.0");
+    match env::var("GLIDE_TEST_EXPECT").unwrap().as_str() {
+        "blocked" => assert!(result.is_err(), "an unselected or unsafe build took over"),
+        "ready" => {
+            let guard = result.unwrap().expect("handoff skipped");
+            assert!(guard.startup_source.is_none());
+            assert!(glide_162::acquire("2.0.0").is_err(), "duplicate instance admitted");
+        }
+        _ => panic!("unknown handoff expectation"),
     }
 }
 

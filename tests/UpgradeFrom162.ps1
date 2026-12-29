@@ -7,11 +7,11 @@ param(
     [string]$Glide162 = (Join-Path $PSScriptRoot '..\bin\rfglide.exe')
 )
 $ErrorActionPreference = 'Stop'
-$legacy = [Reflection.AssemblyName]::GetAssemblyName((Resolve-Path -LiteralPath $Glide162).Path)
+$legacy = [Reflection.AssemblyName]::GetAssemblyName((Resolve-Path -LiteralPath $Glide162).ProviderPath)
 if ($legacy.Name -cne 'rfglide' -or $legacy.Version -ne [version]'1.6.2.0') {
     throw 'Expected the Glide 1.6.2 store executable.'
 }
-$NativeExe = (Resolve-Path -LiteralPath $NativeExe).Path
+$NativeExe = (Resolve-Path -LiteralPath $NativeExe).ProviderPath
 if ($OpenProbe -and (Split-Path $NativeExe -Leaf) -notmatch '^upgrade_162-[0-9a-f]+\.exe$') {
     throw 'OpenProbe is reserved for the Rust integration test.'
 }
@@ -20,7 +20,7 @@ try {
     throw 'The candidate must be a native executable.'
 } catch [BadImageFormatException] {}
 
-$profileDir = Join-Path ([IO.Path]::GetTempPath()) ('Glide-upgrade-' + [guid]::NewGuid().ToString('N'))
+$profileDir = Join-Path ([IO.Path]::GetTempPath()) ('Glide-upgrade-Тест ' + [guid]::NewGuid().ToString('N'))
 $store = Join-Path $profileDir 'addons\rfglide'
 $manifest = Join-Path $store 'installed.json'
 $settings = Join-Path $profileDir 'rfglide\settings.json'
@@ -50,9 +50,8 @@ function Wait-ForTest([scriptblock]$Condition, [string]$Failure) {
     }
 }
 
-function Invoke-OpenProbe {
-    $envForTest.GLIDE_TEST_PROFILE_HASH = $hash
-    $envForTest.GLIDE_TEST_OLD_PID = [string]$old.Id
+function Invoke-OpenProbe([string]$Expected) {
+    $envForTest.GLIDE_TEST_EXPECT = $Expected
     $probe = Start-Process -FilePath $candidate -WorkingDirectory (Split-Path $candidate) -Environment $envForTest `
         -ArgumentList '--ignored','--exact','upgrade_from_162' -PassThru -WindowStyle Hidden
     try {
@@ -105,9 +104,13 @@ static class Control {
     'PASS 1.6.2 started the managed control in the background'
 
     if ($OpenProbe) {
-        Invoke-OpenProbe
+        Invoke-OpenProbe 'blocked'
+        foreach ($bad in '{', (' ' * 4097), '{"version":"2.0.0","exe":"other.exe"}') {
+            [IO.File]::WriteAllText($manifest, $bad)
+            Invoke-OpenProbe 'blocked'
+        }
         if ($old.HasExited) { throw 'A stale candidate stopped the current version.' }
-        'PASS unselected native candidate left 1.6.2 running'
+        'PASS stale build, invalid store data and wrong executable left 1.6.2 running'
     }
     Set-TestVersion '2.0.0'
     # Let the two-second idle check run twice. The legacy loader cannot inspect native assembly metadata.
@@ -117,17 +120,32 @@ static class Control {
     }
     'PASS 1.6.2 stayed alive after rejecting the native binary'
     if ($OpenProbe) {
-        Invoke-OpenProbe
+        Invoke-OpenProbe 'ready'
     } elseif ($old.Path -eq $original) {
         [void]$exitEvent.Set()
     }
     if (!$old.WaitForExit(5000) -or $old.ExitCode -ne 0) { throw 'Profile-specific exit failed.' }
     if ((Get-FileHash -LiteralPath $settings).Hash -ne $before) { throw 'Glide settings changed.' }
     'PASS graceful exit preserved the original settings'
+    if ($OpenProbe) {
+        Invoke-OpenProbe 'ready'
+        'PASS clean start and duplicate instance guard'
+        $manual = Join-Path $profileDir 'rfglide.exe'
+        Copy-Item -LiteralPath $Glide162 -Destination $manual
+        $old.Dispose()
+        $exitEvent.Dispose()
+        $exitEvent = $null
+        $old = Start-Process -FilePath $manual -WorkingDirectory $profileDir -ArgumentList '--background' -Environment $envForTest -WindowStyle Hidden -PassThru
+        Wait-ForTest { [Threading.EventWaitHandle]::TryOpenExisting($exitName, [ref]$script:exitEvent) } 'Missing manual exit event.'
+        if (!$old.WaitForInputIdle(10000)) { throw 'Manual copy did not become idle.' }
+        Invoke-OpenProbe 'blocked'
+        if ($old.WaitForExit(500)) { throw 'Manual Glide was stopped.' }
+        'PASS manual copy kept running and blocked the second handler'
+    }
 } finally {
     if ($old -and !$old.HasExited) {
         if ($exitEvent) { [void]$exitEvent.Set() }
-        if (!$old.WaitForExit(5000) -and $old.Path -eq $original) {
+        if (!$old.WaitForExit(5000) -and $old.Path -in @($original, $manual)) {
             $old.Kill()
             $old.WaitForExit()
         }
@@ -137,7 +155,7 @@ static class Control {
     if (Test-Path -LiteralPath $profileDir) {
         $actual = (Resolve-Path -LiteralPath $profileDir).Path
         if ($actual -ne $profileDir -or (Split-Path $actual -Parent) -ne [IO.Path]::TrimEndingDirectorySeparator([IO.Path]::GetTempPath()) -or
-            (Split-Path $actual -Leaf) -notmatch '^Glide-upgrade-[0-9a-f]{32}$') { throw 'Unexpected test directory.' }
+            (Split-Path $actual -Leaf) -notmatch '^Glide-upgrade-Тест [0-9a-f]{32}$') { throw 'Unexpected test directory.' }
         Remove-Item -LiteralPath $actual -Recurse -Force
     }
 }
