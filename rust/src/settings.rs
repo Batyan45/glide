@@ -1,4 +1,5 @@
-//! The add-on's own settings, in `%APPDATA%\rustytouchpad\settings.json` (outside the add-on folder, which every update replaces).
+//! The add-on's own settings, in `%APPDATA%\rfglide\settings.json` (or `<profile>\rfglide\settings.json` when RustyFiles
+//! runs an isolated profile) — outside the add-on folder, which every update replaces.
 //!
 //! What the launcher edits lives here: which action every gesture runs, the tuning of the recognisers (distances, times, step
 //! size, inverted axes, unmute), and the HUD's theme, material, position and whether it is shown. The file is a readable JSON
@@ -222,11 +223,11 @@ impl Default for Settings {
 }
 
 pub fn dir() -> Option<PathBuf> {
-    std::env::var_os("APPDATA").map(|d| PathBuf::from(d).join("rustytouchpad"))
+    crate::profile::settings_dir()
 }
 
 pub fn path() -> Option<PathBuf> {
-    dir().map(|d| d.join("settings.json"))
+    crate::profile::settings_path()
 }
 
 fn as_bool(v: Option<&serde_json::Value>, default: bool) -> bool {

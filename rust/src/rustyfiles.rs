@@ -253,7 +253,7 @@ pub fn suppress_own_brightness_capsule() {
     let mut guard = slot.lock().unwrap_or_else(|poison| poison.into_inner());
     if guard.is_none() {
         let (tx, rx) = channel::<()>();
-        if std::thread::Builder::new().name("rustytouchpad-hyperisland".into()).spawn(move || watch(rx)).is_err() {
+        if std::thread::Builder::new().name("rfglide-hyperisland".into()).spawn(move || watch(rx)).is_err() {
             crate::note!("hyperisland: the watcher thread did not start");
             return;
         }
