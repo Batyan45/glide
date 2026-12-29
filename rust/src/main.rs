@@ -27,6 +27,7 @@ mod audio;
 mod brightness;
 mod canvas;
 mod gfx;
+mod glide_162;
 mod hud;
 mod launcher;
 mod logger;
@@ -195,7 +196,6 @@ fn main() {
     touchpad::set_handler(Some(Box::new(move |event| {
         let _ = gesture_tx.send(Action::Gesture(event));
     })));
-    apply_settings();
 
     // The tray window (hidden) receives the icon's clicks, the TaskbarCreated broadcast and the menu commands.
     let tray = create_tray_window();
@@ -203,6 +203,20 @@ fn main() {
         crate::note!("tray: window could not be created");
         return;
     }
+    // Keep the legacy instance guard until shutdown. Never enable input during a handoff.
+    let handoff = match glide_162::acquire(env!("CARGO_PKG_VERSION")) {
+        Ok(guard) => guard,
+        Err(error) => {
+            crate::note!("Glide handoff: {error}");
+            return;
+        }
+    };
+    if let Some(old) = handoff.as_ref().and_then(|guard| guard.startup_source.as_deref()) {
+        if let Err(error) = startup::follow_update(old) {
+            crate::note!("Glide startup migration: {error}");
+        }
+    }
+    apply_settings();
     TRAY_HWND.store(tray.0 as isize, Ordering::Release);
     add_tray_icon(tray);
 
