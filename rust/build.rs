@@ -1,7 +1,7 @@
 //! Embeds the application icon (`assets/rustytouchpad.ico`) into the Windows executable, with no external tools or
 //! crates: the `.ico` is packed into a COFF object holding one `.rsrc` section (the nine icon images and their icon
 //! group), which the MSVC linker (`link.exe` or `rust-lld`) links into the PE resource directory. Explorer, the taskbar,
-//! shortcuts and the Alt+Tab switcher then show RustyTouchpad's own icon instead of the generic executable icon.
+//! shortcuts and the Alt+Tab switcher then show the add-on's own icon instead of the generic executable icon.
 
 use std::env;
 use std::fs;
@@ -26,9 +26,9 @@ fn main() {
     assert!(!images.is_empty(), "assets/rustytouchpad.ico has no images");
     let rsrc = build_rsrc(&images);
     let obj = coff_object(machine, reloc, &rsrc.data, &rsrc.relocs);
-    let out = PathBuf::from(env::var("OUT_DIR").unwrap()).join("rustytouchpad-icon.obj");
+    let out = PathBuf::from(env::var("OUT_DIR").unwrap()).join("rfglide-icon.obj");
     fs::write(&out, obj).expect("write the icon object");
-    println!("cargo:rustc-link-arg-bin=rustytouchpad={}", out.display());
+    println!("cargo:rustc-link-arg-bin=rfglide={}", out.display());
 }
 
 struct IcoImage {

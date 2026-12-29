@@ -1,9 +1,10 @@
-//! One copy of the add-on at a time: a named mutex picks the first copy, and a named pipe lets the others (and `--send`) talk to
-//! it: toggle gestures, run a step, ask for the HUD, set start with Windows, quit.
+//! One copy of the add-on at a time is picked by the instance mutex (`instance`); the named pipe lets commands (`--send`)
+//! talk to that copy and get a reply line: toggle gestures, run a step, ask for the HUD, set start with Windows, quit.
 //!
-//! The pipe name carries the session number so that two people signed in at once (a fast user switch) each get their own add-on.
+//! The pipe name carries the session number and, for an isolated profile, its hash, so two people signed in at once or two
+//! test profiles never talk to each other's add-on.
 
-use windows::core::{PCWSTR, w};
+use windows::core::PCWSTR;
 use windows::Win32::Foundation::{CloseHandle, ERROR_PIPE_CONNECTED, INVALID_HANDLE_VALUE};
 use windows::Win32::Storage::FileSystem::{PIPE_ACCESS_DUPLEX, FlushFileBuffers};
 use windows::Win32::System::Pipes::{ConnectNamedPipe, CreateNamedPipeW, DisconnectNamedPipe, PIPE_READMODE_BYTE, PIPE_TYPE_BYTE, PIPE_WAIT};
@@ -21,7 +22,7 @@ fn session_id() -> u32 {
 }
 
 pub fn pipe_name() -> String {
-    format!(r"\\.\pipe\rustytouchpad-{}", session_id())
+    crate::profile::pipe_name(session_id())
 }
 
 /// Sends one command line to the running copy and gives back its reply line. `Err` when no copy is listening (or it did not answer).
@@ -63,7 +64,7 @@ pub fn send(command: &str) -> Result<String, String> {
 
 /// Serves commands for the life of the process on a thread of its own. `handler` gets one line and returns the reply line.
 pub fn serve(handler: impl Fn(&str) -> String + Send + 'static) {
-    let spawned = std::thread::Builder::new().name("rustytouchpad-pipe".into()).spawn(move || {
+    let spawned = std::thread::Builder::new().name("rfglide-pipe".into()).spawn(move || {
         let name = wide(&pipe_name());
         let handle = unsafe {
             CreateNamedPipeW(
@@ -121,27 +122,5 @@ pub fn serve(handler: impl Fn(&str) -> String + Send + 'static) {
     });
     if let Err(e) = spawned {
         crate::note!("pipe: server thread did not start: {e}");
-    }
-}
-
-/// Whether another copy already holds the single-instance mutex.
-pub fn already_running() -> bool {
-    use windows::Win32::Foundation::{ERROR_ALREADY_EXISTS, GetLastError};
-    use windows::Win32::System::Threading::CreateMutexW;
-    // (the handle is kept for the life of the process: dropping it would let a second copy start while this one is still alive)
-    match unsafe { CreateMutexW(None, true, w!("Local\\RustyTouchpad.Single")) } {
-        Ok(handle) => {
-            let exists = unsafe { GetLastError() } == ERROR_ALREADY_EXISTS;
-            if exists {
-                unsafe {
-                    let _ = CloseHandle(handle);
-                }
-            } else {
-                // (the mutex handle stays open for the life of the process: no CloseHandle here)
-                let _keep = handle;
-            }
-            exists
-        }
-        Err(_) => false,
     }
 }

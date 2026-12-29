@@ -4,7 +4,7 @@
 //! and the tray icon, so a change is written to `settings.json`, pushed to the recogniser and the HUD, and shown in the live
 //! preview in the Appearance tab.
 //!
-//! Opened from the tray menu ("Open RustyTouchpad…"), by a left click on the tray icon, by `rustytouchpad.exe --launcher`, or by
+//! Opened from the tray menu ("Open Glide…"), by a left click on the tray icon, by `rfglide.exe --launcher`, or by
 //! `--send launcher` to a running copy. Closing it leaves the add-on running in the tray.
 
 use std::sync::atomic::{AtomicIsize, Ordering};
@@ -246,12 +246,12 @@ pub fn open() -> bool {
         return false;
     }
     let instance = unsafe { GetModuleHandleW(None) }.unwrap_or_default();
-    let class = w!("RustyTouchpad.Launcher");
+    let class = w!("RfGlide.Launcher");
     let wc = windows::Win32::UI::WindowsAndMessaging::WNDCLASSW { lpfnWndProc: Some(launcher_proc), hInstance: instance.into(), lpszClassName: class, ..Default::default() };
     unsafe {
         RegisterClassW(&wc);
     }
-    let hwnd = match unsafe { CreateWindowExW(WS_EX_LAYERED | WS_EX_APPWINDOW, class, w!("RustyTouchpad"), WS_POPUP, 0, 0, 100, 100, None, None, Some(instance.into()), None) } {
+    let hwnd = match unsafe { CreateWindowExW(WS_EX_LAYERED | WS_EX_APPWINDOW, class, w!("Glide"), WS_POPUP, 0, 0, 100, 100, None, None, Some(instance.into()), None) } {
         Ok(hwnd) if !hwnd.0.is_null() => hwnd,
         _ => {
             crate::note!("launcher: the window could not be created");
@@ -639,7 +639,7 @@ fn render(st: &mut LState) {
     let sx = |v: f32| PAD + v;
     let sy = |v: f32| PAD + v;
     crate::tray_icon::draw_mark(&g, sx(20.0), sy(20.0), 36.0, ui.accent);
-    text(&g, &font, "RustyTouchpad", sx(66.0), sy(23.0), 132.0, 22.0, 15.0, true, ui.text, Align::Left);
+    text(&g, &font, "Glide", sx(66.0), sy(23.0), 132.0, 22.0, 15.0, true, ui.text, Align::Left);
     text(&g, &font, "Launcher", sx(66.0), sy(45.0), 120.0, 16.0, 11.0, false, ui.secondary, Align::Left);
 
     let nav = [(Tab::Gestures, "Gestures"), (Tab::Tuning, "Tuning"), (Tab::Appearance, "Appearance"), (Tab::General, "General")];
@@ -979,19 +979,19 @@ fn draw_general_tab(g: &Gfx, regions: &mut Vec<Region>, ui: &Ui, font: &str, s: 
     g.fill_round(mx, card_y, MAIN_W, card_h, 12.0, ui.card);
     g.stroke_round(mx + 0.5, card_y + 0.5, MAIN_W - 1.0, card_h - 1.0, 11.5, 1.0, ui.border);
     let mut ty = card_y + 16.0;
-    text(g, font, &format!("RustyTouchpad {}", env!("CARGO_PKG_VERSION")), mx + 18.0, ty, MAIN_W - 36.0, 20.0, 14.0, true, ui.text, Align::Left);
+    text(g, font, &format!("Glide {}", env!("CARGO_PKG_VERSION")), mx + 18.0, ty, MAIN_W - 36.0, 20.0, 14.0, true, ui.text, Align::Left);
     ty += 26.0;
-    text(g, font, "Touchpad gestures for RustyFiles — github.com/zaremohammadtaha-hub/rustytouchpad", mx + 18.0, ty, MAIN_W - 36.0, 18.0, 11.5, false, ui.accent, Align::Left);
+    text(g, font, "Touchpad gestures for RustyFiles — github.com/Batyan45/glide", mx + 18.0, ty, MAIN_W - 36.0, 18.0, 11.5, false, ui.accent, Align::Left);
     ty += 28.0;
     let lines = [
-        "Settings are saved in %APPDATA%\\rustytouchpad\\settings.json.",
+        "Settings are saved in %APPDATA%\\rfglide\\settings.json.",
         "The add-on sends nothing over the network and asks for no administrator rights.",
         "Uninstall (--uninstall) removes the start-with-Windows entry and these settings.",
         "",
         "Windows' own three- and four-finger touchpad gestures should be set to Nothing in",
         "Settings › Bluetooth & devices › Touchpad, otherwise both act on the same swipe.",
         "",
-        "Open this launcher again from the tray icon, or with:  rustytouchpad.exe --launcher",
+        "Open this launcher again from the tray icon, or with:  rfglide.exe --launcher",
     ];
     for line in lines {
         text(g, font, line, mx + 18.0, ty, MAIN_W - 36.0, 18.0, 11.5, false, ui.secondary, Align::Left);

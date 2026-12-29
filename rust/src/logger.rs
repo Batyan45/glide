@@ -1,4 +1,5 @@
-//! A tiny append-only log in `%LOCALAPPDATA%\rustytouchpad\rustytouchpad.log` (kept under 512 KB).
+//! A tiny append-only log in `%LOCALAPPDATA%\rfglide\rfglide.log` (or `<profile>\rfglide\rfglide.log` when isolated),
+//! kept under 512 KB.
 //!
 //! A tray helper has nowhere to print to, and a log file is the only way to see what a gesture did when nobody is looking at
 //! the screen. The add-on folder itself is replaced on every update, so the log lives with the add-on's data instead.
@@ -11,16 +12,16 @@ use std::time::Instant;
 static START: OnceLock<Instant> = OnceLock::new();
 static FILE: Mutex<Option<std::fs::File>> = Mutex::new(None);
 
-/// Where the add-on keeps its own files: logs and the uninstall-stamped "off" state.
+/// Where the add-on keeps its own files: the log (and later the rebuilt panel folder).
 pub fn data_dir() -> Option<std::path::PathBuf> {
-    std::env::var_os("LOCALAPPDATA").map(|d| std::path::PathBuf::from(d).join("rustytouchpad"))
+    crate::profile::local_dir()
 }
 
 pub fn init() {
     START.get_or_init(Instant::now);
     let Some(dir) = data_dir() else { return };
     let _ = std::fs::create_dir_all(&dir);
-    let path = dir.join("rustytouchpad.log");
+    let path = dir.join("rfglide.log");
     if let Ok(meta) = std::fs::metadata(&path) {
         // (a log that grew too long starts over: it only ever describes the last few runs)
         if meta.len() > 512 * 1024 {

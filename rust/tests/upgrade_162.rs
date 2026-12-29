@@ -1,6 +1,9 @@
 //! Exercise the shipping handoff inside a disposable store.
 #![cfg(windows)]
 
+#[allow(dead_code)]
+#[path = "../src/profile.rs"]
+mod profile;
 #[path = "../src/glide_162.rs"]
 mod glide_162;
 

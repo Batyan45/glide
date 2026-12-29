@@ -393,7 +393,7 @@ fn is_app_window(hwnd: HWND) -> bool {
 
 /// Remembers the last normal application window that was in front, checked a few times a second on a thread of its own.
 fn spawn_foreground_watcher(last: Arc<Mutex<Option<Hwnd>>>) {
-    let spawned = std::thread::Builder::new().name("rustytouchpad-last-window".into()).spawn(move || loop {
+    let spawned = std::thread::Builder::new().name("rfglide-last-window".into()).spawn(move || loop {
         let fg = unsafe { GetForegroundWindow() };
         if !fg.0.is_null() && is_app_window(fg) {
             if let Ok(mut slot) = last.lock() {
@@ -441,7 +441,7 @@ pub fn spawn_worker() -> Sender<DesktopCmd> {
     let (tx, rx) = channel::<DesktopCmd>();
     let last: Arc<Mutex<Option<Hwnd>>> = Arc::new(Mutex::new(None));
     spawn_foreground_watcher(last.clone());
-    let spawned = std::thread::Builder::new().name("rustytouchpad-desktop".into()).spawn(move || {
+    let spawned = std::thread::Builder::new().name("rfglide-desktop".into()).spawn(move || {
         let mut driver = Driver::new(SystemOps);
         while let Ok(cmd) = rx.recv() {
             match cmd {
@@ -636,7 +636,7 @@ mod tests {
         // (RustyFiles' cover desktop, dock and tray host, and other add-ons' islands, are tool windows)
         assert!(desktop_foreground("GPUI::Window", true, false));
         assert!(desktop_foreground("Zed::Window", true, false));
-        assert!(desktop_foreground("RustyTouchpad.Hud", false, true));
+        assert!(desktop_foreground("RfGlide.Hud", false, true));
         assert!(!desktop_foreground("RuneWindow", false, false), "a normal application window is not the desktop");
         assert!(!desktop_foreground("CASCADIA_HOSTING_WINDOW_CLASS", false, false));
     }

@@ -4,19 +4,15 @@ use std::env;
 use std::ffi::OsString;
 use std::fs;
 use std::io::{self, Read};
-use std::os::windows::ffi::{OsStrExt, OsStringExt};
+use std::os::windows::ffi::OsStringExt;
 use std::os::windows::fs::MetadataExt;
 use std::os::windows::io::{AsRawHandle, FromRawHandle, OwnedHandle};
 use std::path::{self, Path, PathBuf};
 
 use windows::core::{HSTRING, PWSTR};
 use windows::Win32::Foundation::{
-    GetLastError, ERROR_ALREADY_EXISTS, HANDLE, LPARAM, WAIT_OBJECT_0, WAIT_TIMEOUT,
+    GetLastError, ERROR_ALREADY_EXISTS, HANDLE, WAIT_OBJECT_0, WAIT_TIMEOUT,
 };
-use windows::Win32::Globalization::{
-    CompareStringOrdinal, LCMapStringEx, CSTR_EQUAL, LCMAP_UPPERCASE, LOCALE_NAME_INVARIANT,
-};
-use windows::Win32::Security::Cryptography::{BCryptHash, BCRYPT_SHA256_ALG_HANDLE};
 use windows::Win32::Storage::FileSystem::FILE_ATTRIBUTE_REPARSE_POINT;
 use windows::Win32::System::RemoteDesktop::{
     ProcessIdToSessionId, WTSEnumerateProcessesW, WTSFreeMemory,
@@ -26,7 +22,8 @@ use windows::Win32::System::Threading::{
     EVENT_MODIFY_STATE, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_SYNCHRONIZE,
 };
 
-const INSTANCE: &str = r"Local\RfGlide.65ab38b4-afa3-4150-86ae-d4543f3487cd.";
+use crate::profile;
+
 const EXE: &str = "rfglide.exe";
 
 pub struct Handoff {
@@ -35,35 +32,8 @@ pub struct Handoff {
     pub startup_source: Option<PathBuf>,
 }
 
-pub fn profile() -> Option<OsString> {
-    env::var_os("RUSTYFILES_CONFIG_DIR").filter(|p| !p.to_string_lossy().trim().is_empty())
-}
-
 pub fn is_glide(version: &str, exe: &Path) -> bool {
     version.starts_with("2.") && exe.file_name().is_some_and(|n| n.eq_ignore_ascii_case(EXE))
-}
-
-fn instance_name(profile: &Path) -> io::Result<String> {
-    // Match Path.GetFullPath(...).ToUpperInvariant() and BitConverter.ToString in Program.cs.
-    let src: Vec<_> = profile.as_os_str().encode_wide().collect();
-    let mut upper = vec![0; src.len()];
-    let len = unsafe {
-        LCMapStringEx(LOCALE_NAME_INVARIANT, LCMAP_UPPERCASE, &src, Some(&mut upper), None, None, LPARAM(0))
-    };
-    if len == 0 {
-        return Err(io::Error::last_os_error());
-    }
-    let text = String::from_utf16(&upper[..len as usize]).map_err(io::Error::other)?;
-    let mut hash = [0u8; 32];
-    unsafe { BCryptHash(BCRYPT_SHA256_ALG_HANDLE, None, text.as_bytes(), &mut hash).ok()? };
-    let suffix = hash.iter().map(|byte| format!("{byte:02X}")).collect::<Vec<_>>().join("-");
-    Ok(format!("{INSTANCE}{suffix}."))
-}
-
-pub fn same_path(a: &Path, b: &Path) -> bool {
-    let a: Vec<_> = a.as_os_str().encode_wide().collect();
-    let b: Vec<_> = b.as_os_str().encode_wide().collect();
-    unsafe { CompareStringOrdinal(&a, &b, true) == CSTR_EQUAL }
 }
 
 fn check_entry(file: &Path) -> io::Result<()> {
@@ -80,9 +50,9 @@ fn check_selection(root: &Path, version: &str, exe: &Path) -> io::Result<()> {
     for entry in [root, &dir, &selected, &manifest] {
         check_entry(entry)?;
     }
-    if !same_path(exe, &selected)
-        && !(same_path(exe, &root.join("current").join(EXE))
-            && same_path(&exe.canonicalize()?, &selected.canonicalize()?))
+    if !profile::same_path(exe, &selected)
+        && !(profile::same_path(exe, &root.join("current").join(EXE))
+            && profile::same_path(&exe.canonicalize()?, &selected.canonicalize()?))
     {
         return Err(io::Error::other("wrong Glide install directory"));
     }
@@ -134,7 +104,7 @@ fn previous_process(expected: &Path) -> io::Result<OwnedHandle> {
                 PWSTR(path.as_mut_ptr()), &mut len)?;
         }
         let image = PathBuf::from(OsString::from_wide(&path[..len as usize]));
-        if same_path(&image, expected) && session_id(pid)? == session {
+        if profile::same_path(&image, expected) && session_id(pid)? == session {
             if found.is_some() {
                 return Err(io::Error::other("ambiguous Glide 1.6.2 process"));
             }
@@ -149,16 +119,16 @@ pub fn acquire(version: &str) -> io::Result<Option<Handoff>> {
     if !is_glide(version, &exe) {
         return Ok(None);
     }
-    let profile = profile();
-    let (root, instance) = if let Some(dir) = &profile {
-        let profile = path::absolute(dir)?;
-        (profile.join("addons").join("rfglide"), instance_name(&profile)?)
+    let isolated = profile::isolated_profile();
+    let (root, instance) = if let Some(dir) = &isolated {
+        let dir = path::absolute(dir)?;
+        (dir.join("addons").join("rfglide"), profile::instance_name_for(Some(&dir)))
     } else {
         let local = env::var_os("LOCALAPPDATA").ok_or_else(|| io::Error::other("missing LOCALAPPDATA"))?;
-        (PathBuf::from(local).join("rustyfiles-addons").join("rfglide"), INSTANCE.to_owned())
+        (PathBuf::from(local).join("rustyfiles-addons").join("rfglide"), profile::instance_name_for(None))
     };
     let parent = exe.parent().and_then(Path::parent);
-    let managed = parent.is_some_and(|p| same_path(p, &root));
+    let managed = parent.is_some_and(|p| profile::same_path(p, &root));
     if !managed && parent.is_some_and(|p| p.join("installed.json").is_file()) {
         return Err(io::Error::other("Glide belongs to another store profile"));
     }
@@ -195,6 +165,6 @@ pub fn acquire(version: &str) -> io::Result<Option<Handoff>> {
     }
     Ok(Some(Handoff {
         _instance: mutex,
-        startup_source: (managed && profile.is_none()).then_some(old),
+        startup_source: (managed && isolated.is_none()).then_some(old),
     }))
 }

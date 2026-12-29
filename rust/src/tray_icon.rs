@@ -1,4 +1,4 @@
-//! The RustyTouchpad mark drawn at run time with GDI+ for the tray icon and the launcher's sidebar: the accent's rounded
+//! The Glide mark (RustyTouchpad's emerald touchpad, carried into Glide 2.0) drawn at run time with GDI+ for the tray icon and the launcher's sidebar: the accent's rounded
 //! tile with a dark glass touchpad slab, three finger dots and a downward swipe arrow in white. Drawn at run time so the
 //! tile follows `look.json`'s accent like the HUD does.
 
