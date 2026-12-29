@@ -26,8 +26,8 @@ namespace RustyGestures
             try
             {
                 Environment.SetEnvironmentVariable("RUSTYFILES_LOOK",file);
-                string[] codes={"ru-RU","en","tr-TR","de","es","fr","zh-Hans","xx"};
-                string[] titles={"Жесты","Gestures","Hareketler","Gesten","Gestos","Gestes","手势","Gestures"};
+                string[] codes={"ru-RU","en","tr-TR","de","es","fr","zh-Hans","ko-KR","xx"};
+                string[] titles={"Жесты","Gestures","Hareketler","Gesten","Gestos","Gestes","手势","제스처","Gestures"};
                 for(int i=0;i<codes.Length;i++)
                 {
                     File.WriteAllText(file,"{\"language\":\""+codes[i]+"\",\"theme\":\"dark\",\"accent\":\"#C2B986\",\"text_percent\":125,\"material\":\"acrylic\",\"glass\":null,\"colors\":{\"card\":\"#2C2C2C\"}}");
@@ -58,7 +58,7 @@ namespace RustyGestures
                 Environment.SetEnvironmentVariable("RUSTYFILES_LOOK",source);
                 if(File.Exists(file)) File.Delete(file);
             }
-            Console.WriteLine("PASS 7 languages, fallback, all pages, CLI and look.json");
+            Console.WriteLine("PASS 8 languages, fallback, all pages, CLI and look.json");
         }
         static void StoreManifest()
         {
