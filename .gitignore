@@ -1,6 +1,7 @@
 /bin/
 /dist/
 /glass/target/
+/rust/target/
 /bench/run-*/
 /catalog/*.zip
 /catalog/addons.json
