@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
+using Windows.Data.Json;
 
 namespace RustyGestures
 {
@@ -249,6 +251,56 @@ namespace RustyGestures
             Check(RfSwitcher.Candidate(grid,items,origin)==null,"never guess a mismatched card");
         }
 
+        // Shared with the Rust port. Run the actual 1.6.2 recognizer and grid together.
+        static void SwitcherTraces()
+        {
+            string path = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "..", "tests", "switcher.json");
+            var data = JsonObject.Parse(File.ReadAllText(path));
+            var layout = data.GetNamedObject("layout");
+            var items = new List<AppWindow>();
+            for (int i = 0; i < layout.GetNamedNumber("cards"); ++i)
+                items.Add(new AppWindow { Handle = new IntPtr(i + 1) });
+
+            foreach (var entry in data.GetNamedArray("cases"))
+            {
+                var test = entry.GetObject();
+                string name = test.GetNamedString("name");
+                var grid = PanelGrid.Fit((int)layout.GetNamedNumber("width"), (int)layout.GetNamedNumber("height"),
+                    (uint)layout.GetNamedNumber("dpi"), items.Count, layout.GetNamedBoolean("frontListed"));
+                var r = new Recognizer(new Config());
+                int contacts = 0, entries = 0, finishes = 0, cancels = 0;
+                long ms = 0;
+                string keys = "";
+                var commit = test.GetNamedValue("commit");
+                bool cancelled = commit.ValueType == JsonValueType.Null;
+                r.EnterGrid = (gesture, op) => { entries++; return true; };
+                r.GridReady = () => ms >= test.GetNamedNumber("readyMs");
+                r.MoveGrid = (dx, dy) => {
+                    if (grid.Move(dx, dy)) keys += dx < 0 ? "L" : dx > 0 ? "R" : dy < 0 ? "U" : "D";
+                };
+                r.Cancelled = () => cancels++;
+                r.Finish = (gesture, op) => {
+                    finishes++;
+                    Check(contacts == 0 && !cancelled, name + ": unexpected commit at " + ms);
+                    int index = (int)commit.GetNumber();
+                    Check(grid.Index == index, name + ": wrong final selection");
+                    Check(RfSwitcher.Candidate(grid, items, items[0].Handle) == (index == 0 ? null : items[index]),
+                        name + ": wrong focus retry");
+                };
+                foreach (var value in test.GetNamedArray("frames"))
+                {
+                    var frame = value.GetArray();
+                    ms = (long)frame.GetNumberAt(0);
+                    contacts = (int)frame.GetNumberAt(1);
+                    r.Frame(contacts, frame.GetNumberAt(2), frame.GetNumberAt(3), ms);
+                    Check(grid.Index == frame.GetNumberAt(4), name + ": selection at " + ms);
+                }
+                Check(entries == 1 && finishes == (cancelled ? 0 : 1) && cancels == (cancelled ? 1 : 0),
+                    name + ": incomplete or repeated session");
+                Check(keys == test.GetNamedString("keys"), name + ": arrow sequence " + keys);
+            }
+        }
+
         static void FlickTiming()
         {
             foreach(var sign in new[]{-1,1}) {
@@ -277,6 +329,7 @@ namespace RustyGestures
             Boundaries();
             CardCountFallback();
             CommitSelection();
+            SwitcherTraces();
             SlowPanel(1); SlowPanel(-1);
             ContactFlicker();
             Horizontal(1);

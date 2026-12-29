@@ -1,11 +1,20 @@
 using System;
 using System.Collections.Generic;
 using System.Drawing;
-using System.Threading;
 using System.Windows.Forms;
 
 namespace RustyGestures
 {
+    // This test executable compiles Actions.cs against the same clock as the input frames.
+    sealed class Stopwatch
+    {
+        public static long Now;
+        long start;
+
+        public void Restart() { start = Now; }
+        public long ElapsedMilliseconds { get { return Now - start; } }
+    }
+
     class RfSwitcher : IDisposable
     {
         public static int starts, picks, aborts;
@@ -112,6 +121,7 @@ namespace RustyGestures
 
                 Action<int, double, int> frame = (contacts, x, ms) =>
                 {
+                    Stopwatch.Now = ms;
                     actions.Contacts = contacts;
                     recognizer.Frame(contacts, x, 25, ms);
                     if (contacts == 3) actions.OpenHeld();
@@ -127,8 +137,8 @@ namespace RustyGestures
                 frame(3, 50, 100);
                 frame(3, 53, 132);
                 frame(2, 40, 134);
-                Thread.Sleep(60);
-                Application.DoEvents();
+                Stopwatch.Now = 165;
+                actions.OpenHeld(); // Timer tick while only two contacts remain.
                 frame(3, 57, 166);
                 frame(1, 53, 170);
                 frame(0, 0, 190);
@@ -136,8 +146,9 @@ namespace RustyGestures
 
                 frame(3, 50, 200);
                 frame(3, 53, 232);
-                Thread.Sleep(50);
+                Check(RfSwitcher.starts == 0, "held panel opened early");
                 frame(3, 56, 250);
+                Check(RfSwitcher.starts == 1, "held panel missed first frame after deadline");
                 frame(3, 57, 270);
                 frame(0, 0, 290);
                 Check(RfSwitcher.starts == 1 && RfSwitcher.picks == 1 && AppWindow.chosen == 2,
@@ -146,7 +157,6 @@ namespace RustyGestures
                 frame(3, 50, 300);
                 frame(3, 47, 332);
                 Native.front = 3;
-                Thread.Sleep(50);
                 frame(3, 45, 350);
                 frame(0, 0, 360);
                 Native.front = 1;

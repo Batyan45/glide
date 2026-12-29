@@ -1,0 +1,77 @@
+{
+  "layout": {"width":980,"height":600,"dpi":96,"cards":10,"frontListed":true},
+  "columns": ["ms","contacts","x_mm","y_mm","selected_index"],
+  "cases": [
+    {
+      "name": "slow opening, short last row, reverse and lift",
+      "readyMs": 420, "keys": "RRDDU", "commit": 5,
+      "frames": [
+        [0, 3, 20, 20, 1],
+        [40, 3, 24, 20, 1],
+        [210, 3, 54, 20, 1],
+        [420, 3, 64, 20, 1],
+        [490, 3, 74, 20, 2],
+        [560, 3, 84, 20, 3],
+        [630, 3, 84, 30, 7],
+        [700, 3, 84, 40, 9],
+        [770, 3, 84, 50, 9],
+        [840, 3, 84, 40, 5],
+        [860, 2, 18, 30, 5],
+        [880, 1, 10, 20, 5],
+        [900, 0, 0, 0, 5],
+        [901, 0, 0, 0, 5]
+      ]
+    },
+    {
+      "name": "left opening, top edge and contact dropout",
+      "readyMs": 100, "keys": "LDR", "commit": 5,
+      "frames": [
+        [0, 3, 80, 40, 1],
+        [40, 3, 75, 40, 1],
+        [100, 3, 55, 40, 1],
+        [170, 3, 55, 30, 1],
+        [240, 3, 45, 30, 0],
+        [265, 2, 12, 60, 0],
+        [293, 3, 65, 50, 0],
+        [340, 3, 65, 60, 4],
+        [410, 3, 75, 60, 5],
+        [450, 0, 0, 0, 5]
+      ]
+    },
+    {
+      "name": "late fourth contact cancels the selection",
+      "readyMs": 90, "keys": "D", "commit": null,
+      "frames": [
+        [0, 3, 30, 20, 1],
+        [35, 3, 34, 20, 1],
+        [90, 3, 44, 20, 1],
+        [170, 3, 44, 30, 5],
+        [180, 4, 70, 70, 5],
+        [220, 3, 10, 70, 5],
+        [240, 0, 0, 0, 5]
+      ]
+    },
+    {
+      "name": "missing release report cancels instead of selecting",
+      "readyMs": 100, "keys": "R", "commit": null,
+      "frames": [
+        [0, 3, 30, 20, 1],
+        [40, 3, 34, 20, 1],
+        [100, 3, 52, 20, 1],
+        [180, 3, 62, 20, 2],
+        [831, 0, 0, 0, 2]
+      ]
+    },
+    {
+      "name": "return to the current window without refocusing",
+      "readyMs": 100, "keys": "L", "commit": 0,
+      "frames": [
+        [0, 3, 60, 30, 1],
+        [40, 3, 56, 30, 1],
+        [100, 3, 42, 30, 1],
+        [180, 3, 32, 30, 0],
+        [210, 0, 0, 0, 0]
+      ]
+    }
+  ]
+}
