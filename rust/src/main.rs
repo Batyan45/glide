@@ -49,7 +49,7 @@ mod tray_icon;
 
 use std::sync::atomic::{AtomicIsize, Ordering};
 use std::sync::mpsc::{Receiver, Sender, channel};
-use std::sync::{Arc, OnceLock, RwLock};
+use std::sync::{Arc, Mutex, OnceLock, RwLock};
 use std::time::{Duration, Instant};
 
 use windows::core::{PCWSTR, w};
@@ -98,6 +98,7 @@ static ACTIONS: OnceLock<Sender<Action>> = OnceLock::new();
 static HUD: OnceLock<Sender<HudMsg>> = OnceLock::new();
 static LOOK: OnceLock<RwLock<Look>> = OnceLock::new();
 static INK: OnceLock<RwLock<Arc<Ink>>> = OnceLock::new();
+static STARTUP_SOURCE: Mutex<Option<std::path::PathBuf>> = Mutex::new(None);
 static TRAY_HWND: AtomicIsize = AtomicIsize::new(0);
 static TRAY_ICON: AtomicIsize = AtomicIsize::new(0);
 static TASKBAR_CREATED: OnceLock<u32> = OnceLock::new();
@@ -160,36 +161,6 @@ fn main() {
     // RustyFiles' look when it is there (docs/addons.md: the add-on follows it while running), the system theme when it is not.
     let look_path = look::look_path();
     let look_now = look_path.as_ref().and_then(|p| look::Look::load(p)).unwrap_or_else(|| look::Look::from_system(&cli_lang));
-    let s_now = settings::current();
-    let ink_now = Arc::new(look::ink_for(&look_now, &s_now.hud));
-    let _ = LOOK.set(RwLock::new(look_now.clone()));
-    let _ = INK.set(RwLock::new(ink_now.clone()));
-    crate::note!(
-        "look: {:?} -> {} theme, material {}, language {}, accent #{:06X}; settings: enabled {}, {} gestures",
-        look_path,
-        look_now.theme,
-        ink_now.material.label(),
-        look_now.language,
-        look_now.accent.argb() & 0x00FF_FFFF,
-        s_now.enabled,
-        GestureSlot::ALL.iter().filter(|slot| s_now.gestures.get(**slot) != "none").count()
-    );
-
-    // The HUD thread, then the action thread (gestures, actions, volume, brightness, Show Desktop).
-    let (hud_tx, hud_rx) = channel::<HudMsg>();
-    let _ = HUD.set(hud_tx.clone());
-    hud::spawn(hud_rx, ink_now);
-    let sd_tx = showdesktop::spawn_worker();
-    let (act_tx, act_rx) = channel::<Action>();
-    let _ = ACTIONS.set(act_tx.clone());
-    spawn_actions(act_rx, act_tx.clone(), hud_tx.clone(), sd_tx);
-
-    // The touchpad worker hands its gestures to the action thread; the settings decide what each one does.
-    let gesture_tx = act_tx.clone();
-    touchpad::set_handler(Some(Box::new(move |event| {
-        let _ = gesture_tx.send(Action::Gesture(event));
-    })));
-
     // The tray window (hidden) receives the icon's clicks, the TaskbarCreated broadcast and the menu commands.
     let tray = create_tray_window();
     if tray.0.is_null() {
@@ -197,9 +168,12 @@ fn main() {
         return;
     }
     // Take over from Glide 1.6.2 when the store opens this build, and hold the single-instance mutex while we run.
-    // Keep the legacy instance guard until shutdown. Never enable input during a handoff.
     let handoff = match glide_162::acquire(env!("CARGO_PKG_VERSION")) {
-        Ok(guard) => guard,
+        Ok(Some(guard)) => guard,
+        Ok(None) => {
+            crate::note!("settings: refusing to start without a profile guard");
+            return;
+        }
         Err(error) => {
             crate::note!("Glide handoff: {error}");
             // Another copy in this session and profile is in charge: ask it for the launcher or Test mode, then leave.
@@ -224,11 +198,38 @@ fn main() {
             return;
         }
     };
-    if let Some(old) = handoff.as_ref().and_then(|guard| guard.startup_source.as_deref()) {
-        if let Err(error) = startup::follow_update(old) {
-            crate::note!("Glide startup migration: {error}");
-        }
-    }
+    settings::initialize();
+    *STARTUP_SOURCE.lock().unwrap_or_else(|e| e.into_inner()) = handoff.startup_source;
+    let s_now = settings::current();
+    let ink_now = Arc::new(look::ink_for(&look_now, &s_now.hud));
+    let _ = LOOK.set(RwLock::new(look_now.clone()));
+    let _ = INK.set(RwLock::new(ink_now.clone()));
+    crate::note!(
+        "look: {:?} -> {} theme, material {}, language {}, accent #{:06X}; settings: enabled {}, {} gestures",
+        look_path,
+        look_now.theme,
+        ink_now.material.label(),
+        look_now.language,
+        look_now.accent.argb() & 0x00FF_FFFF,
+        s_now.enabled,
+        GestureSlot::ALL.iter().filter(|slot| !matches!(s_now.gestures.get(**slot), "none" | "windows")).count()
+    );
+
+    // The HUD thread, then the action thread (gestures, actions, volume, brightness, Show Desktop).
+    let (hud_tx, hud_rx) = channel::<HudMsg>();
+    let _ = HUD.set(hud_tx.clone());
+    hud::spawn(hud_rx, ink_now);
+    let sd_tx = showdesktop::spawn_worker();
+    let (act_tx, act_rx) = channel::<Action>();
+    let _ = ACTIONS.set(act_tx.clone());
+    spawn_actions(act_rx, act_tx.clone(), hud_tx.clone(), sd_tx);
+
+    // The touchpad worker hands its gestures to the action thread; the settings decide what each one does.
+    let gesture_tx = act_tx.clone();
+    touchpad::set_handler(Some(Box::new(move |event| {
+        let _ = gesture_tx.send(Action::Gesture(event));
+    })));
+
     apply_settings();
     TRAY_HWND.store(tray.0 as isize, Ordering::Release);
     add_tray_icon(tray);
@@ -299,7 +300,7 @@ fn print_help() {
          usage: rfglide [--launcher] [--lang <code>]\n\
          \x20      rfglide --send <command>\n\
          \x20      rfglide --uninstall\n\
-         commands: ping, status, activate, launcher, enable, disable, toggle,\n\
+         commands: ping, status, import [glide|rustytouchpad], activate, launcher, enable, disable, toggle,\n\
          \x20         trigger <slot> (tap2, tap2_double, two_up, two_down, two_left, two_right,\n\
          \x20                         tap3, tap3_double, three_up, three_down, three_left, three_right,\n\
          \x20                         tap4, tap4_double, four_up, four_down, four_left, four_right),\n\
@@ -376,6 +377,15 @@ fn update_ink(new_ink: Arc<Ink>) -> bool {
 /// the HUD's resolved look (theme, material, position, show) for the HUD thread and the tray icon. Called at start, whenever the
 /// launcher changes a setting and whenever look.json changes.
 pub(crate) fn apply_settings() {
+    // A source picker may postpone the first successful import until after launch.
+    if settings::editable() {
+        let source = STARTUP_SOURCE.lock().unwrap_or_else(|e| e.into_inner()).take();
+        if let Some(old) = source {
+            if let Err(error) = startup::follow_update(&old) {
+                crate::note!("Glide startup migration: {error}");
+            }
+        }
+    }
     let s = settings::current();
     touchpad::set_config(touchpad::Config {
         four_start_mm: s.tuning.swipe_start_mm as f64,
@@ -579,7 +589,7 @@ fn invert_dir(dir: Dir, t: &settings::Tuning) -> Dir {
 /// levels); every other action fires once, on the swipe's first step (or its tap).
 fn run_gesture_action(slot: GestureSlot, first: bool, s: &Settings, audio: &mut audio::Audio, brightness: &mut brightness::Brightness, hud_tx: &Sender<HudMsg>, sd_tx: &Sender<DesktopCmd>) {
     let action = s.gestures.get(slot).to_string();
-    if action == "none" {
+    if matches!(action.as_str(), "none" | "windows") {
         return;
     }
     if !first && !actions::is_step(&action) {
@@ -594,7 +604,7 @@ fn run_gesture_action(slot: GestureSlot, first: bool, s: &Settings, audio: &mut 
 fn run_action(action: &str, s: &Settings, audio: &mut audio::Audio, brightness: &mut brightness::Brightness, hud_tx: &Sender<HudMsg>, sd_tx: &Sender<DesktopCmd>) {
     let step = s.tuning.step_percent as f32 / 100.0;
     match action {
-        "none" => {}
+        "none" | "windows" => {}
         "show_desktop" => {
             let _ = sd_tx.send(DesktopCmd::Toggle);
         }
@@ -866,6 +876,24 @@ fn handle_command(command: &str) -> String {
     let first = parts.next().unwrap_or("");
     let rest: Vec<&str> = parts.collect();
     match first {
+        "import" => {
+            use settings::ImportSource;
+            let source = match rest.as_slice() {
+                [] if settings::pending_import() => return "pending".to_string(),
+                [] if settings::editable() => return "ready".to_string(),
+                [] => return "blocked".to_string(),
+                ["glide"] => ImportSource::Glide,
+                ["rustytouchpad"] => ImportSource::RustyTouchpad,
+                _ => return "usage: import [glide|rustytouchpad]".to_string(),
+            };
+            match settings::choose_import(source) {
+                Ok(()) => {
+                    apply_settings();
+                    "ok".to_string()
+                }
+                Err(error) => format!("import failed: {error}"),
+            }
+        }
         "ping" => "pong".to_string(),
         "status" => format!(
             "enabled={} startup={} hud_theme={} hud_material={} hud_position={} version={}",
@@ -886,14 +914,18 @@ fn handle_command(command: &str) -> String {
         }
         "enable" | "disable" => {
             let on = first == "enable";
-            settings::update(|s| s.enabled = on);
+            if let Err(error) = settings::try_update(|s| s.enabled = on) {
+                return error.to_string();
+            }
             apply_settings();
             crate::note!("gestures {} by command", if on { "enabled" } else { "disabled" });
             "ok".to_string()
         }
         "toggle" => {
             let on = !settings::current().enabled;
-            settings::update(|s| s.enabled = on);
+            if let Err(error) = settings::try_update(|s| s.enabled = on) {
+                return error.to_string();
+            }
             apply_settings();
             crate::note!("gestures {} by command", if on { "enabled" } else { "disabled" });
             if on { "enabled".to_string() } else { "disabled".to_string() }
@@ -919,7 +951,9 @@ fn handle_command(command: &str) -> String {
             "bye".to_string()
         }
         "reset" => {
-            settings::update(|s| *s = Settings::default());
+            if let Err(error) = settings::try_update(|s| *s = Settings::default()) {
+                return error.to_string();
+            }
             apply_settings();
             "ok".to_string()
         }
@@ -932,7 +966,9 @@ fn handle_command(command: &str) -> String {
         },
         "set" => match (rest.first().and_then(|key| GestureSlot::from_key(key)), rest.get(1).copied()) {
             (Some(slot), Some(action)) if actions::ACTIONS.iter().any(|a| a.id == action) => {
-                settings::update(|s| s.gestures.set(slot, action));
+                if let Err(error) = settings::try_update(|s| s.gestures.set(slot, action)) {
+                    return error.to_string();
+                }
                 apply_settings();
                 "ok".to_string()
             }

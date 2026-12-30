@@ -7,7 +7,12 @@
 //! as `hud.one_capsule` from 0.3.0) loads with defaults for everything new and drops what is no longer used.
 
 use std::path::PathBuf;
-use std::sync::{Mutex, OnceLock};
+use std::io;
+use std::sync::Mutex;
+use import::State;
+pub use import::ImportSource;
+
+mod import;
 
 use crate::look::HudSettings;
 
@@ -127,6 +132,34 @@ pub struct Gestures {
 
 impl Default for Gestures {
     fn default() -> Self {
+        use GestureSlot::*;
+        let mut g = Self::rustytouchpad();
+        for slot in [TwoUp, TwoDown, TwoLeft, TwoRight, FourLeft, FourRight] {
+            g.set(slot, "windows");
+        }
+        g
+    }
+}
+
+impl Gestures {
+    fn glide_162() -> Self {
+        use GestureSlot::*;
+        let mut g = Self::default();
+        for slot in [Tap2, Tap2Double, Tap3Double, Tap4Double] {
+            g.set(slot, "none");
+        }
+        for (slot, action) in [
+            (Tap3, "quick_search"), (Tap4, "notifications"),
+            (ThreeUp, "restore_or_view"), (FourUp, "restore_or_view"),
+            (ThreeDown, "show_desktop"), (FourDown, "show_desktop"),
+            (ThreeLeft, "prev_app"), (ThreeRight, "next_app"),
+        ] {
+            g.set(slot, action);
+        }
+        g
+    }
+
+    fn rustytouchpad() -> Self {
         let mut g = Gestures { actions: std::array::from_fn(|_| "none".to_string()) };
         // (the original gestures: the new two-finger swipes, two-finger double tap and four-finger double tap stay "none")
         g.set(GestureSlot::Tap2, "play_pause");
@@ -209,8 +242,33 @@ impl Tuning {
 }
 
 #[derive(Clone, Debug, PartialEq)]
+pub struct Switcher {
+    pub start_mm: f32,
+    pub step_mm: f32,
+    pub panel_delay_ms: u32,
+    pub desktop_swipe_mm: f32,
+    pub swipe_mm: f32,
+    pub rusty_switcher: bool,
+    pub panel_glass: bool,
+}
+
+impl Default for Switcher {
+    fn default() -> Self {
+        Self {
+            start_mm: 3.0, step_mm: 10.0, panel_delay_ms: 35,
+            desktop_swipe_mm: 6.0, swipe_mm: 10.0,
+            rusty_switcher: true, panel_glass: false,
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq)]
 pub struct Settings {
     pub enabled: bool,
+    pub only_shell: bool,
+    pub pause_for_touch: bool,
+    pub show_tray_icon: bool,
+    pub switcher: Switcher,
     pub gestures: Gestures,
     pub tuning: Tuning,
     pub hud: HudSettings,
@@ -218,7 +276,11 @@ pub struct Settings {
 
 impl Default for Settings {
     fn default() -> Self {
-        Settings { enabled: true, gestures: Gestures::default(), tuning: Tuning::default(), hud: HudSettings::default() }
+        Settings {
+            enabled: true, only_shell: true, pause_for_touch: true, show_tray_icon: false,
+            switcher: Switcher::default(), gestures: Gestures::default(),
+            tuning: Tuning::default(), hud: HudSettings::default(),
+        }
     }
 }
 
@@ -248,13 +310,34 @@ fn as_str(v: Option<&serde_json::Value>, default: &str) -> String {
 
 /// Parses the settings file. Anything missing or of the wrong type keeps its default; a document that is not a JSON object
 /// gives the defaults.
+#[cfg(test)]
 pub fn parse(text: &str) -> Settings {
     let Ok(v) = serde_json::from_str::<serde_json::Value>(text) else { return Settings::default() };
     if !v.is_object() {
         return Settings::default();
     }
+    from_value(&v)
+}
+
+fn from_value(v: &serde_json::Value) -> Settings {
     let mut s = Settings::default();
+    if v.get("version").and_then(|n| n.as_u64()).unwrap_or(1) < 5 {
+        s.gestures = Gestures::rustytouchpad();
+    }
     s.enabled = as_bool(v.get("enabled"), s.enabled);
+    s.only_shell = as_bool(v.get("only_shell"), s.only_shell);
+    s.pause_for_touch = as_bool(v.get("pause_for_touch"), s.pause_for_touch);
+    s.show_tray_icon = as_bool(v.get("show_tray_icon"), s.show_tray_icon);
+    if let Some(t) = v.get("switcher") {
+        let w = &mut s.switcher;
+        w.start_mm = as_f32(t.get("start_mm"), w.start_mm).clamp(3.0, 20.0);
+        w.step_mm = as_f32(t.get("step_mm"), w.step_mm).clamp(6.0, 35.0);
+        w.panel_delay_ms = as_u32(t.get("panel_delay_ms"), w.panel_delay_ms).min(300);
+        w.desktop_swipe_mm = as_f32(t.get("desktop_swipe_mm"), w.desktop_swipe_mm).clamp(3.0, 30.0);
+        w.swipe_mm = as_f32(t.get("swipe_mm"), w.swipe_mm).clamp(4.0, 30.0);
+        w.rusty_switcher = as_bool(t.get("rusty_switcher"), w.rusty_switcher);
+        w.panel_glass = as_bool(t.get("panel_glass"), w.panel_glass);
+    }
     if let Some(g) = v.get("gestures").and_then(|g| g.as_object()) {
         for slot in GestureSlot::ALL {
             if let Some(action) = g.get(slot.key()).and_then(|a| a.as_str()) {
@@ -298,7 +381,19 @@ pub fn to_json(s: &Settings) -> String {
         gestures.insert(slot.key().to_string(), serde_json::Value::String(s.gestures.get(slot).to_string()));
     }
     let v = serde_json::json!({
-        "version": 4,
+        "version": 5,
+        "only_shell": s.only_shell,
+        "pause_for_touch": s.pause_for_touch,
+        "show_tray_icon": s.show_tray_icon,
+        "switcher": {
+            "start_mm": s.switcher.start_mm,
+            "step_mm": s.switcher.step_mm,
+            "panel_delay_ms": s.switcher.panel_delay_ms,
+            "desktop_swipe_mm": s.switcher.desktop_swipe_mm,
+            "swipe_mm": s.switcher.swipe_mm,
+            "rusty_switcher": s.switcher.rusty_switcher,
+            "panel_glass": s.switcher.panel_glass,
+        },
         "enabled": s.enabled,
         "gestures": gestures,
         "tuning": {
@@ -322,41 +417,62 @@ pub fn to_json(s: &Settings) -> String {
     format!("{}\n", serde_json::to_string_pretty(&v).unwrap_or_else(|_| "{}".to_string()))
 }
 
-pub fn load() -> Settings {
-    path().and_then(|p| std::fs::read_to_string(p).ok()).map(|t| parse(&t)).unwrap_or_default()
+// No startup path may read or replace settings until this process owns the profile.
+static STATE: Mutex<State> = Mutex::new(State::Blocked);
+
+fn state() -> std::sync::MutexGuard<'static, State> {
+    STATE.lock().unwrap_or_else(|poison| poison.into_inner())
 }
 
-pub fn save(s: Settings) {
-    let Some(p) = path() else { return };
-    if let Some(d) = p.parent() {
-        let _ = std::fs::create_dir_all(d);
-    }
-    let text = to_json(&s);
-    let tmp = p.with_extension("json.tmp");
-    if std::fs::write(&tmp, text).is_ok() && std::fs::rename(&tmp, &p).is_err() {
-        let _ = std::fs::remove_file(&tmp);
+fn settings_path() -> io::Result<PathBuf> {
+    path().ok_or_else(|| io::Error::other("missing settings directory"))
+}
+
+pub fn initialize() {
+    match settings_path().and_then(|p| import::open(&p, None)) {
+        Ok(result) => *state() = result,
+        Err(error) => crate::note!("settings: import paused: {error}"),
     }
 }
 
-fn slot() -> &'static Mutex<Settings> {
-    static CURRENT: OnceLock<Mutex<Settings>> = OnceLock::new();
-    CURRENT.get_or_init(|| Mutex::new(load()))
+pub fn pending_import() -> bool {
+    matches!(*state(), State::Pending)
+}
+
+pub fn editable() -> bool {
+    matches!(*state(), State::Ready(..))
+}
+
+pub fn choose_import(source: ImportSource) -> io::Result<()> {
+    let mut guard = state();
+    if !matches!(*guard, State::Pending) {
+        return Err(io::Error::other("no import pending"));
+    }
+    *guard = import::open(&settings_path()?, Some(source))?;
+    Ok(())
 }
 
 pub fn current() -> Settings {
-    slot().lock().unwrap_or_else(|poison| poison.into_inner()).clone()
+    state().snapshot()
 }
 
-/// Changes the settings, saves the file and gives the new settings back.
-pub fn update(change: impl FnOnce(&mut Settings)) -> Settings {
-    let snapshot = {
-        let mut guard = slot().lock().unwrap_or_else(|poison| poison.into_inner());
-        change(&mut guard);
-        guard.tuning = guard.tuning.clone().clamped();
-        guard.clone()
+pub fn try_update(change: impl FnOnce(&mut Settings)) -> io::Result<Settings> {
+    let mut guard = state();
+    let State::Ready(previous, original) = &*guard else {
+        return Err(io::Error::other("settings unavailable until import is resolved"));
     };
-    save(snapshot.clone());
-    snapshot
+    let mut next = previous.clone();
+    change(&mut next);
+    next.tuning = next.tuning.clamped();
+    *guard = import::save(&settings_path()?, next, original.as_deref())?;
+    Ok(guard.snapshot())
+}
+
+pub fn update(change: impl FnOnce(&mut Settings)) -> Settings {
+    try_update(change).unwrap_or_else(|error| {
+        crate::note!("settings: save failed: {error}");
+        current()
+    })
 }
 
 #[cfg(test)]
@@ -364,8 +480,8 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_defaults_are_the_gestures_the_add_on_started_with() {
-        let s = Settings::default();
+    fn old_rustytouchpad_profiles_keep_the_original_defaults() {
+        let s = parse(r#"{"version":4}"#);
         assert!(s.enabled);
         assert_eq!(s.gestures.get(GestureSlot::Tap2), "play_pause");
         assert_eq!(s.gestures.get(GestureSlot::Tap3), "next_track");
@@ -415,7 +531,7 @@ mod tests {
     fn an_old_settings_file_only_had_enabled_and_loads_the_rest_as_defaults() {
         let s = parse(r#"{"enabled":false}"#);
         assert!(!s.enabled);
-        assert_eq!(s.gestures, Gestures::default());
+        assert_eq!(s.gestures, Gestures::rustytouchpad());
         assert_eq!(s.tuning, Tuning::default());
         assert_eq!(s.hud, HudSettings::default());
         assert!(parse("not json").enabled);
@@ -445,7 +561,7 @@ mod tests {
             assert_eq!(s.hud, HudSettings { theme: "light".into(), material: "solid".into(), position: "top".into(), show: false });
             let saved = to_json(&s);
             assert!(!saved.contains("one_capsule"), "the dropped switch is not written back: {saved}");
-            assert!(saved.contains("\"version\": 4"));
+            assert!(saved.contains("\"version\": 5"));
             assert_eq!(parse(&saved), s);
         }
     }

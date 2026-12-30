@@ -29,6 +29,7 @@ pub struct ActionDef {
 /// Every action a gesture slot can be given, grouped as the launcher's dropdown shows them.
 pub const ACTIONS: &[ActionDef] = &[
     ActionDef { id: "none", group: "General", label: "Do nothing" },
+    ActionDef { id: "windows", group: "General", label: "Let Windows handle it" },
     ActionDef { id: "show_desktop", group: "Desktop & windows", label: "Show desktop" },
     ActionDef { id: "last_window", group: "Desktop & windows", label: "Last window" },
     ActionDef { id: "switch_window", group: "Desktop & windows", label: "Next window" },
@@ -73,7 +74,19 @@ pub fn find(id: &str) -> &'static ActionDef {
 }
 
 pub fn label(id: &str) -> &'static str {
-    find(id).label
+    // Preserve imported assignments while the switcher and desktop actions are being ported.
+    match id {
+        "prev_app" => "Previous app (pending)",
+        "next_app" => "Next app (pending)",
+        "restore_or_view" => "Restore or view (pending)",
+        "quick_search" => "Quick search (pending)",
+        "notifications" => "Notifications (pending)",
+        "prev_desktop" => "Previous desktop (pending)",
+        "next_desktop" => "Next desktop (pending)",
+        "overview" => "Overview (pending)",
+        "restore_windows" => "Restore windows (pending)",
+        _ => find(id).label,
+    }
 }
 
 /// Actions that repeat while the fingers keep swiping (the sound and brightness levels); every other action fires once per
@@ -171,7 +184,7 @@ fn open_rustyfiles() -> bool {
 /// Carries out the actions that are not a sound/brightness step, a Show Desktop toggle or a media key. Unknown ids do nothing.
 pub fn run(id: &str) -> bool {
     match id {
-        "none" => true,
+        "none" | "windows" => true,
         "minimize_window" | "maximize_window" | "close_window" => window_command(id),
         "switch_window" => switch_window(),
         "lock_pc" => {
