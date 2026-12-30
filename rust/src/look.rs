@@ -466,7 +466,7 @@ fn file_stamp(path: &std::path::Path) -> Option<(u128, u64)> {
 /// Calls `on_change` whenever the look file changes while the add-on runs (polled: one small stat a second).
 pub fn watch(path: Option<PathBuf>, initial: Look, on_change: impl Fn(Look) + Send + 'static) {
     let Some(path) = path else { return };
-    let spawned = std::thread::Builder::new().name("rustytouchpad-look".into()).spawn(move || {
+    let spawned = std::thread::Builder::new().name("rfglide-look".into()).spawn(move || {
         let mut stamp = file_stamp(&path);
         let mut last = initial;
         loop {

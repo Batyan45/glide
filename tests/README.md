@@ -55,5 +55,31 @@ does not take over. Repeat the following checks with the packaged app before rel
   command follows the update. Missing and unrelated entries must remain untouched.
   A profile with `RUSTYFILES_CONFIG_DIR` skips the user's Run key entirely.
 
-The handoff preserves the old settings file. Importing its gesture assignments
-and verifying the final package are separate integration checks.
+The isolated handoff probe alone does not run the settings importer. Test the
+full application with a disposable profile before trying a live installation.
+
+## Settings migration
+
+The native app waits for the instance guard before reading settings. Use a fresh
+absolute directory in `RUSTYFILES_CONFIG_DIR` for each case. Both source folders
+belong under that directory. A normal installation uses `%APPDATA%` instead.
+
+- Only `rfglide/settings.json` from Glide 1.6.x. Expect a byte-for-byte
+  `rfglide/settings.pre-v5.json.bak`, then v5 at the original path. Check that
+  `Enabled: false` survives and `Step` changes only `switcher.step_mm`.
+- Only `rustytouchpad/settings.json` from v3 or v4. Keep the original and a copy
+  at `rfglide/rustytouchpad.pre-v5.json.bak`. Check the HUD and action IDs.
+- Both sources. Expect `rfglide.exe --send import` to return `pending`. Gestures
+  and edits stay paused. Try `--send import glide` or `--send import rustytouchpad`
+  on separate fixtures. Restarting after either choice should report `ready`.
+- Damaged JSON, an unknown version or a conflicting backup. Expect `blocked`
+  and no overwrite. Keep backups outside the test profile before uninstalling.
+
+The launcher can check `settings::pending_import()`, pass `ImportSource::Glide`
+or `ImportSource::RustyTouchpad` to `settings::choose_import`, then call
+`crate::apply_settings()` and refresh controls on success. On error, keep the
+picker open. Closing it without choosing leaves both files untouched.
+
+The importer preserves assignments for actions that still need their Rust
+implementation. They appear as pending. `windows` leaves the gesture to Windows,
+while `none` records an explicit choice to do nothing.

@@ -454,7 +454,7 @@ pub fn set_enabled(enabled: bool) {
         crate::note!("touchpad: raw input worker stopping");
         return;
     }
-    match std::thread::Builder::new().name("rustytouchpad-hid".into()).spawn(move || input_thread(generation)) {
+    match std::thread::Builder::new().name("rfglide-hid".into()).spawn(move || input_thread(generation)) {
         Ok(worker) => {
             lifecycle.workers.push((generation, worker));
             crate::note!("touchpad: raw input worker starting");
@@ -472,7 +472,7 @@ fn input_thread(generation: u64) {
         return;
     }
     let instance = unsafe { GetModuleHandleW(None) }.unwrap_or_default();
-    let class = w!("RustyTouchpad.RawInput");
+    let class = w!("RfGlide.RawInput");
     let window_class = WNDCLASSW { lpfnWndProc: Some(window_proc), hInstance: instance.into(), lpszClassName: class, ..Default::default() };
     unsafe {
         RegisterClassW(&window_class);

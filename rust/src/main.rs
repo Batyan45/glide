@@ -1,9 +1,10 @@
-//! RustyTouchpad: touchpad gestures for RustyFiles as a standalone add-on.
+//! Glide: touchpad gestures for RustyFiles as a standalone add-on (the Rust merge of RustyTouchpad and Glide).
 //!
 //! The gestures come from the touchpad's raw HID reports (`touchpad`), so they work wherever the pointer is. What each gesture
 //! does is chosen in the launcher (`launcher`, opened from the tray, `--launcher`, or `--send launcher`) and saved in
-//! `%APPDATA%\rustytouchpad\settings.json`: every swipe direction, tap and double tap of two, three and four fingers, tuning
-//! (distances, tap times, step size, inverted axes, unmute), and the HUD's theme, material and position.
+//! `%APPDATA%\rfglide\settings.json` (or `<profile>\rfglide\settings.json` while RustyFiles runs an isolated profile):
+//! every swipe direction, tap and double tap of two, three and four fingers, tuning (distances, tap times, step size,
+//! inverted axes, unmute), and the HUD's theme, material and position.
 //! The default map is the add-on's original behaviour: three fingers down shows the desktop, three fingers up goes back to the
 //! last window, four fingers change the volume and brightness in smooth 1% steps, two fingers tap toggles play/pause, three
 //! fingers tap goes to the next track and two quick ones to the previous. Two-finger swipes, the two-finger double tap and the
@@ -17,8 +18,10 @@
 //! The HUD capsule (`hud`) follows RustyFiles' look (`look`, watched live, with the launcher's overrides) and the tray icon's
 //! menu turns the gestures on or off, opens the launcher, starts the add-on with Windows, or exits.
 //!
-//! Control from the outside: a second start asks the running copy for a sign of life; `--send <command>` talks to the running
-//! copy over its named pipe (`pipe`); `--uninstall` removes the start-with-Windows entry and the add-on's own settings and log.
+//! Control from the outside: the single-instance mutex and `open`/`test`/`exit` events (`instance`, the names Glide 1.6.x
+//! and the store handoff use); `--send <command>` talks to the running copy over its named pipe (`pipe`); `--uninstall`
+//! removes the start-with-Windows entry (live profile only) and this profile's own settings and log, and signals only this
+//! profile's instance.
 
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
@@ -29,11 +32,13 @@ mod canvas;
 mod gfx;
 mod glide_162;
 mod hud;
+mod instance;
 mod launcher;
 mod logger;
 mod look;
 mod media;
 mod pipe;
+mod profile;
 mod rustyfiles;
 mod settings;
 mod showdesktop;
@@ -44,7 +49,7 @@ mod tray_icon;
 
 use std::sync::atomic::{AtomicIsize, Ordering};
 use std::sync::mpsc::{Receiver, Sender, channel};
-use std::sync::{Arc, OnceLock, RwLock};
+use std::sync::{Arc, Mutex, OnceLock, RwLock};
 use std::time::{Duration, Instant};
 
 use windows::core::{PCWSTR, w};
@@ -81,8 +86,8 @@ enum Action {
 
 const WM_TRAY: u32 = WM_APP + 1;
 const WM_REFRESH_ICON: u32 = WM_APP + 2;
-const WM_QUIT_REQUEST: u32 = WM_APP + 3;
-const WM_OPEN_LAUNCHER: u32 = WM_APP + 4;
+pub(crate) const WM_QUIT_REQUEST: u32 = WM_APP + 3;
+pub(crate) const WM_OPEN_LAUNCHER: u32 = WM_APP + 4;
 
 const CMD_OPEN: usize = 1000;
 const CMD_ENABLED: usize = 1001;
@@ -93,6 +98,7 @@ static ACTIONS: OnceLock<Sender<Action>> = OnceLock::new();
 static HUD: OnceLock<Sender<HudMsg>> = OnceLock::new();
 static LOOK: OnceLock<RwLock<Look>> = OnceLock::new();
 static INK: OnceLock<RwLock<Arc<Ink>>> = OnceLock::new();
+static STARTUP_SOURCE: Mutex<Option<std::path::PathBuf>> = Mutex::new(None);
 static TRAY_HWND: AtomicIsize = AtomicIsize::new(0);
 static TRAY_ICON: AtomicIsize = AtomicIsize::new(0);
 static TASKBAR_CREATED: OnceLock<u32> = OnceLock::new();
@@ -112,7 +118,7 @@ fn main() {
         attach_parent_console();
         let command = args[pos + 1..].join(" ");
         if command.trim().is_empty() {
-            eprintln!("usage: rustytouchpad --send <command>");
+            eprintln!("usage: rfglide --send <command>");
             std::process::exit(2);
         }
         match pipe::send(&command) {
@@ -121,7 +127,7 @@ fn main() {
                 return;
             }
             Err(e) => {
-                eprintln!("rustytouchpad: {e}");
+                eprintln!("rfglide: {e}");
                 std::process::exit(1);
             }
         }
@@ -144,29 +150,56 @@ fn main() {
 
     logger::init();
     crate::note!(
-        "rustytouchpad {} starting (exe {})",
+        "rfglide {} starting (exe {}, profile {})",
         env!("CARGO_PKG_VERSION"),
-        std::env::current_exe().map(|p| p.display().to_string()).unwrap_or_default()
+        std::env::current_exe().map(|p| p.display().to_string()).unwrap_or_default(),
+        if profile::is_isolated() { "isolated" } else { "live" }
     );
-    if pipe::already_running() {
-        // another copy is in charge: ask it for the launcher or a sign of life, then leave
-        let command = if want_launcher { "launcher" } else { "activate" };
-        for _ in 0..12 {
-            if pipe::send(command).is_ok() {
-                break;
-            }
-            std::thread::sleep(Duration::from_millis(120));
-        }
-        crate::note!("another copy was already running; this one exits");
-        return;
-    }
-
     let _ = unsafe { SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2) };
     gfx::startup();
 
     // RustyFiles' look when it is there (docs/addons.md: the add-on follows it while running), the system theme when it is not.
     let look_path = look::look_path();
     let look_now = look_path.as_ref().and_then(|p| look::Look::load(p)).unwrap_or_else(|| look::Look::from_system(&cli_lang));
+    // The tray window (hidden) receives the icon's clicks, the TaskbarCreated broadcast and the menu commands.
+    let tray = create_tray_window();
+    if tray.0.is_null() {
+        crate::note!("tray: window could not be created");
+        return;
+    }
+    // Take over from Glide 1.6.2 when the store opens this build, and hold the single-instance mutex while we run.
+    let handoff = match glide_162::acquire(env!("CARGO_PKG_VERSION")) {
+        Ok(Some(guard)) => guard,
+        Ok(None) => {
+            crate::note!("settings: refusing to start without a profile guard");
+            return;
+        }
+        Err(error) => {
+            crate::note!("Glide handoff: {error}");
+            // Another copy in this session and profile is in charge: ask it for the launcher or Test mode, then leave.
+            let test = args.iter().any(|a| a == "--test");
+            let quiet = args.iter().any(|a| a == "--background");
+            let event = if test {
+                Some(instance::TEST)
+            } else if want_launcher || !quiet {
+                Some(instance::OPEN)
+            } else {
+                None
+            };
+            if let Some(event) = event {
+                for _ in 0..12 {
+                    if instance::signal(event) {
+                        break;
+                    }
+                    std::thread::sleep(Duration::from_millis(120));
+                }
+            }
+            crate::note!("another copy was already running or could not hand off; this one exits");
+            return;
+        }
+    };
+    settings::initialize();
+    *STARTUP_SOURCE.lock().unwrap_or_else(|e| e.into_inner()) = handoff.startup_source;
     let s_now = settings::current();
     let ink_now = Arc::new(look::ink_for(&look_now, &s_now.hud));
     let _ = LOOK.set(RwLock::new(look_now.clone()));
@@ -179,7 +212,7 @@ fn main() {
         look_now.language,
         look_now.accent.argb() & 0x00FF_FFFF,
         s_now.enabled,
-        GestureSlot::ALL.iter().filter(|slot| s_now.gestures.get(**slot) != "none").count()
+        GestureSlot::ALL.iter().filter(|slot| !matches!(s_now.gestures.get(**slot), "none" | "windows")).count()
     );
 
     // The HUD thread, then the action thread (gestures, actions, volume, brightness, Show Desktop).
@@ -197,30 +230,12 @@ fn main() {
         let _ = gesture_tx.send(Action::Gesture(event));
     })));
 
-    // The tray window (hidden) receives the icon's clicks, the TaskbarCreated broadcast and the menu commands.
-    let tray = create_tray_window();
-    if tray.0.is_null() {
-        crate::note!("tray: window could not be created");
-        return;
-    }
-    // Keep the legacy instance guard until shutdown. Never enable input during a handoff.
-    let handoff = match glide_162::acquire(env!("CARGO_PKG_VERSION")) {
-        Ok(guard) => guard,
-        Err(error) => {
-            crate::note!("Glide handoff: {error}");
-            return;
-        }
-    };
-    if let Some(old) = handoff.as_ref().and_then(|guard| guard.startup_source.as_deref()) {
-        if let Err(error) = startup::follow_update(old) {
-            crate::note!("Glide startup migration: {error}");
-        }
-    }
     apply_settings();
     TRAY_HWND.store(tray.0 as isize, Ordering::Release);
     add_tray_icon(tray);
 
-    // Commands from `--send` and from a second start.
+    // `open` / `test` / `exit` from a second start, the tray helper or the store handoff, and commands from `--send`.
+    instance::listen();
     pipe::serve(handle_command);
 
     // Follow RustyFiles' look (theme, colours, accent, font, text size, language, material) while running.
@@ -269,7 +284,7 @@ fn main() {
     if icon != 0 {
         let _ = unsafe { DestroyIcon(HICON(icon as *mut _)) };
     }
-    crate::note!("rustytouchpad exiting");
+    crate::note!("rfglide exiting");
 }
 
 /// A release build is a GUI program (so no console window flashes when rustyfiles starts it): for `--send` and `--help`, which
@@ -281,11 +296,11 @@ fn attach_parent_console() {
 
 fn print_help() {
     println!(
-        "rustytouchpad {} - touchpad gestures for RustyFiles\n\
-         usage: rustytouchpad [--launcher] [--lang <code>]\n\
-         \x20      rustytouchpad --send <command>\n\
-         \x20      rustytouchpad --uninstall\n\
-         commands: ping, status, activate, launcher, enable, disable, toggle,\n\
+        "rfglide {} - touchpad gestures for RustyFiles (Glide 2.0)\n\
+         usage: rfglide [--launcher] [--lang <code>]\n\
+         \x20      rfglide --send <command>\n\
+         \x20      rfglide --uninstall\n\
+         commands: ping, status, import [glide|rustytouchpad], activate, launcher, enable, disable, toggle,\n\
          \x20         trigger <slot> (tap2, tap2_double, two_up, two_down, two_left, two_right,\n\
          \x20                         tap3, tap3_double, three_up, three_down, three_left, three_right,\n\
          \x20                         tap4, tap4_double, four_up, four_down, four_left, four_right),\n\
@@ -297,15 +312,27 @@ fn print_help() {
     );
 }
 
-/// `--uninstall`: takes the Run entry out and removes the add-on's own settings and log. RustyFiles runs this just before Remove.
+/// `--uninstall`: signals the running copy of this profile to leave, then takes out Glide's Run entry (live profile only) and
+/// removes this profile's own settings and log. RustyFiles runs this just before Remove. An isolated profile never touches the
+/// live store entry, the live instance or the live settings.
 fn uninstall() {
     logger::init();
-    crate::note!("uninstall requested");
-    let _ = startup::set_enabled(false);
-    let _ = pipe::send("quit");
-    let until = std::time::Instant::now() + Duration::from_millis(900);
-    while std::time::Instant::now() < until && pipe::send("ping").is_ok() {
-        std::thread::sleep(Duration::from_millis(80));
+    crate::note!("uninstall requested (profile {})", if profile::is_isolated() { "isolated" } else { "live" });
+    if !profile::is_isolated() {
+        let _ = startup::set_enabled(false);
+    }
+    if !instance::free() {
+        let _ = instance::signal(instance::EXIT);
+        let _ = pipe::send("quit");
+        let until = std::time::Instant::now() + Duration::from_millis(4000);
+        while std::time::Instant::now() < until && !instance::free() {
+            std::thread::sleep(Duration::from_millis(50));
+        }
+    }
+    if !instance::free() {
+        crate::note!("uninstall: a copy of this profile is still running; settings left in place");
+        logger::close();
+        return;
     }
     logger::close();
     if let Some(dir) = settings::dir() {
@@ -350,6 +377,15 @@ fn update_ink(new_ink: Arc<Ink>) -> bool {
 /// the HUD's resolved look (theme, material, position, show) for the HUD thread and the tray icon. Called at start, whenever the
 /// launcher changes a setting and whenever look.json changes.
 pub(crate) fn apply_settings() {
+    // A source picker may postpone the first successful import until after launch.
+    if settings::editable() {
+        let source = STARTUP_SOURCE.lock().unwrap_or_else(|e| e.into_inner()).take();
+        if let Some(old) = source {
+            if let Err(error) = startup::follow_update(&old) {
+                crate::note!("Glide startup migration: {error}");
+            }
+        }
+    }
     let s = settings::current();
     touchpad::set_config(touchpad::Config {
         four_start_mm: s.tuning.swipe_start_mm as f64,
@@ -371,7 +407,7 @@ pub(crate) fn apply_settings() {
 }
 
 fn spawn_actions(rx: Receiver<Action>, act_tx: Sender<Action>, hud_tx: Sender<HudMsg>, sd_tx: Sender<DesktopCmd>) {
-    let spawned = std::thread::Builder::new().name("rustytouchpad-actions".into()).spawn(move || {
+    let spawned = std::thread::Builder::new().name("rfglide-actions".into()).spawn(move || {
         let _ = unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) };
         let mut audio = audio::Audio::new();
         let mut brightness = brightness::Brightness::new();
@@ -553,7 +589,7 @@ fn invert_dir(dir: Dir, t: &settings::Tuning) -> Dir {
 /// levels); every other action fires once, on the swipe's first step (or its tap).
 fn run_gesture_action(slot: GestureSlot, first: bool, s: &Settings, audio: &mut audio::Audio, brightness: &mut brightness::Brightness, hud_tx: &Sender<HudMsg>, sd_tx: &Sender<DesktopCmd>) {
     let action = s.gestures.get(slot).to_string();
-    if action == "none" {
+    if matches!(action.as_str(), "none" | "windows") {
         return;
     }
     if !first && !actions::is_step(&action) {
@@ -568,7 +604,7 @@ fn run_gesture_action(slot: GestureSlot, first: bool, s: &Settings, audio: &mut 
 fn run_action(action: &str, s: &Settings, audio: &mut audio::Audio, brightness: &mut brightness::Brightness, hud_tx: &Sender<HudMsg>, sd_tx: &Sender<DesktopCmd>) {
     let step = s.tuning.step_percent as f32 / 100.0;
     match action {
-        "none" => {}
+        "none" | "windows" => {}
         "show_desktop" => {
             let _ = sd_tx.send(DesktopCmd::Toggle);
         }
@@ -642,7 +678,7 @@ fn tray_hwnd() -> HWND {
     HWND(TRAY_HWND.load(Ordering::Acquire) as *mut _)
 }
 
-fn post_to_tray(message: u32) {
+pub(crate) fn post_to_tray(message: u32) {
     let hwnd = tray_hwnd();
     if !hwnd.0.is_null() {
         let _ = unsafe { PostMessageW(Some(hwnd), message, WPARAM(0), LPARAM(0)) };
@@ -663,12 +699,12 @@ fn wide(text: &str) -> Vec<u16> {
 
 fn create_tray_window() -> HWND {
     let instance = unsafe { GetModuleHandleW(None) }.unwrap_or_default();
-    let class = w!("RustyTouchpad.Tray");
+    let class = w!("RfGlide.Tray");
     let wc = WNDCLASSW { lpfnWndProc: Some(tray_proc), hInstance: instance.into(), lpszClassName: class, ..Default::default() };
     unsafe {
         RegisterClassW(&wc);
     }
-    unsafe { CreateWindowExW(Default::default(), class, w!("RustyTouchpad"), WS_OVERLAPPED, 0, 0, 0, 0, None, None, Some(instance.into()), None) }.unwrap_or_default()
+    unsafe { CreateWindowExW(Default::default(), class, w!("Glide"), WS_OVERLAPPED, 0, 0, 0, 0, None, None, Some(instance.into()), None) }.unwrap_or_default()
 }
 
 fn notify_data(hwnd: HWND) -> NOTIFYICONDATAW {
@@ -701,7 +737,7 @@ fn add_tray_icon(hwnd: HWND) {
     nid.uFlags = NIF_MESSAGE | NIF_ICON | NIF_TIP;
     nid.uCallbackMessage = WM_TRAY;
     nid.hIcon = icon;
-    set_tip(&mut nid, "RustyTouchpad");
+    set_tip(&mut nid, "Glide");
     let ok = unsafe { Shell_NotifyIconW(NIM_ADD, &nid) }.as_bool();
     crate::note!("tray: icon added: {ok}");
     if ok {
@@ -736,7 +772,7 @@ fn show_menu(hwnd: HWND) {
     let startup_on = startup::is_enabled();
     let Ok(menu) = (unsafe { CreatePopupMenu() }) else { return };
     let check = |on: bool| if on { MF_CHECKED } else { MF_UNCHECKED };
-    let open_text = wide("Open RustyTouchpad…");
+    let open_text = wide("Open Glide…");
     let enabled_text = wide(words.enabled);
     let startup_text = wide(words.start_with_windows);
     let exit_text = wide(words.exit);
@@ -840,6 +876,24 @@ fn handle_command(command: &str) -> String {
     let first = parts.next().unwrap_or("");
     let rest: Vec<&str> = parts.collect();
     match first {
+        "import" => {
+            use settings::ImportSource;
+            let source = match rest.as_slice() {
+                [] if settings::pending_import() => return "pending".to_string(),
+                [] if settings::editable() => return "ready".to_string(),
+                [] => return "blocked".to_string(),
+                ["glide"] => ImportSource::Glide,
+                ["rustytouchpad"] => ImportSource::RustyTouchpad,
+                _ => return "usage: import [glide|rustytouchpad]".to_string(),
+            };
+            match settings::choose_import(source) {
+                Ok(()) => {
+                    apply_settings();
+                    "ok".to_string()
+                }
+                Err(error) => format!("import failed: {error}"),
+            }
+        }
         "ping" => "pong".to_string(),
         "status" => format!(
             "enabled={} startup={} hud_theme={} hud_material={} hud_position={} version={}",
@@ -860,14 +914,18 @@ fn handle_command(command: &str) -> String {
         }
         "enable" | "disable" => {
             let on = first == "enable";
-            settings::update(|s| s.enabled = on);
+            if let Err(error) = settings::try_update(|s| s.enabled = on) {
+                return error.to_string();
+            }
             apply_settings();
             crate::note!("gestures {} by command", if on { "enabled" } else { "disabled" });
             "ok".to_string()
         }
         "toggle" => {
             let on = !settings::current().enabled;
-            settings::update(|s| s.enabled = on);
+            if let Err(error) = settings::try_update(|s| s.enabled = on) {
+                return error.to_string();
+            }
             apply_settings();
             crate::note!("gestures {} by command", if on { "enabled" } else { "disabled" });
             if on { "enabled".to_string() } else { "disabled".to_string() }
@@ -893,7 +951,9 @@ fn handle_command(command: &str) -> String {
             "bye".to_string()
         }
         "reset" => {
-            settings::update(|s| *s = Settings::default());
+            if let Err(error) = settings::try_update(|s| *s = Settings::default()) {
+                return error.to_string();
+            }
             apply_settings();
             "ok".to_string()
         }
@@ -906,7 +966,9 @@ fn handle_command(command: &str) -> String {
         },
         "set" => match (rest.first().and_then(|key| GestureSlot::from_key(key)), rest.get(1).copied()) {
             (Some(slot), Some(action)) if actions::ACTIONS.iter().any(|a| a.id == action) => {
-                settings::update(|s| s.gestures.set(slot, action));
+                if let Err(error) = settings::try_update(|s| s.gestures.set(slot, action)) {
+                    return error.to_string();
+                }
                 apply_settings();
                 "ok".to_string()
             }

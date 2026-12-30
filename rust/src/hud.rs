@@ -76,7 +76,7 @@ struct HudState {
 
 /// Starts the HUD thread: it owns the layered window and lives until the channel closes (the process ends).
 pub fn spawn(rx: Receiver<HudMsg>, initial: Arc<Ink>) {
-    let spawned = std::thread::Builder::new().name("rustytouchpad-hud".into()).spawn(move || run(rx, initial));
+    let spawned = std::thread::Builder::new().name("rfglide-hud".into()).spawn(move || run(rx, initial));
     if let Err(e) = spawned {
         crate::note!("hud: thread did not start: {e}");
     }
@@ -349,7 +349,7 @@ unsafe extern "system" fn hud_proc(hwnd: HWND, message: u32, wparam: WPARAM, lpa
 
 fn create_hud_window() -> HWND {
     let instance = unsafe { GetModuleHandleW(None) }.unwrap_or_default();
-    let class = w!("RustyTouchpad.Hud");
+    let class = w!("RfGlide.Hud");
     let wc = WNDCLASSW { lpfnWndProc: Some(hud_proc), hInstance: instance.into(), lpszClassName: class, ..Default::default() };
     unsafe {
         RegisterClassW(&wc);
